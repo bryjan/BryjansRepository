@@ -83,7 +83,9 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Use a flat deployment count limit, starting at six mechs for the player and upgradeable toward 20.
 - Deployment capacity upgrades occur during campaign progression, not during tactical battles.
 - Tactical reinforcements are permitted, subject to the overall 40-mech battle cap.
-- Reinforcement sources, arrival rules, interaction with initial deployment capacity, and whether the cap counts concurrent or cumulative deployed mechs remain open.
+- The 40-mech cap counts simultaneously active mechs, not cumulative participants. Destroyed mechs free active capacity for reinforcements.
+- Destroyed mechs should impose minimal ongoing simulation cost; retain necessary wreck and after-action data without active-unit processing.
+- Reinforcement sources, arrival rules, interaction with initial deployment capacity and per-side reinforcement allocation remain open.
 - This is a deployment limit, not a confirmed limit on corporate inventory or pilot roster size.
 
 ## Current gameplay
