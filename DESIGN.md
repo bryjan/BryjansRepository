@@ -32,7 +32,8 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Better contract intelligence must be unlocked.
 - Contract intelligence must be truthful: uncertainty is represented by wider ranges of possible conditions, not incorrect information.
 - Improved intelligence narrows uncertainty while remaining consistent with actual contract conditions.
-- Reputation effects, unlock mechanisms, intelligence fields, difficulty scaling and numerical ranges remain undecided.
+- Contract availability is gated by both reputation for the relevant mission type and reputation with the issuing faction.
+- Exact reputation thresholds, intelligence unlock mechanisms, intelligence fields, difficulty scaling and numerical ranges remain undecided.
 
 ## Confirmed research and technology access
 - Research combines internal faction-specific research and external acquisition of technology/access.
@@ -99,6 +100,13 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Recovered mechs in poor condition contribute only to technology unlock progress, not usable class inventory.
 - No mutually exclusive choice between research and inventory recovery is required.
 - Exact condition thresholds, study duration, repair interaction, retrieval mechanics, pilot outcome probabilities and the long-term status of lost pilots remain open.
+
+## Confirmed endgame and narrative transition
+- The mercenary campaign endgame is triggered by achieving one of the final research unlocks.
+- The player chooses either to rebel against the solar system's main government or to eliminate all factions opposing that government.
+- The chosen path presents a series of difficult missions.
+- This endgame transition is also the intended starting point of the future, more narrative-driven campaign; that expanded narrative campaign remains outside current development scope.
+- Exact research triggers, mission sequences, faction identities, victory conditions and post-endgame play remain open.
 
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
