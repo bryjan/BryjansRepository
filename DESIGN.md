@@ -1,0 +1,45 @@
+# ASCII Mech Game — Design
+
+Status: living document reconstructed from the repository at 74acacd (2026-11-29). Existing behavior is distinguished from proposed principles. Earlier conversation-only decisions are not recovered.
+
+## Vision
+A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete information, squad coordination and combined arms. Python 3.10+. See README.md for controls and setup.
+
+## Current gameplay
+- Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
+- Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
+- Procedural terrain includes roads, bridges, tunnels, rivers, mountains, forests, settlements and bases. Coordinates are [x,y]; map storage is [y][x].
+- Visual and radar contacts, passive radar, sounds and unknown-source damage inform shared intelligence. Explored terrain is distinct from current observation.
+- Direct fire and delayed artillery support multiple payloads. Flight times use match rounds, not squad handoffs. Smoke, fire, chaff and scouting flares affect the battlefield.
+- Formation movement uses a 10-tile leader range, five-tile nearest-teammate limit and three-tile off-road minimum spacing; road columns relax minimum spacing. Waiting is free but does not advance rounds.
+- AI patrols, ambushes, attacks, retreats, reinforcement and artillery support coexist with standing orders. One reinforcement helper is requested for unfavorable or roughly equal engagements (90% force threshold); unrenewed requests expire after two rounds.
+- Presence estimates use 5x5 regions, observation snapshots, three movement steps per round, 12-round evidence lifetime, 64 evidence records per team and 0.82 per-round strength decay. Scores are suspicion, not probabilities. Normal patrols search distinct suspected regions when the team is out of combat.
+- Raid Military Base is a key integration scenario: randomized map of at least 100x100, two attacker squads and three defender squads, fixed guard and road patrols. The briefed base footprint is known. Occupy it through the enemy response, then extract survivors or eliminate opposition. Eliminating defenders before the hold completes fails the raid objective. Visual detection within 20 tiles of the base triggers persistent defender recall; radar alone does not.
+- Battles resolve when a team has no active mechs. After-action reporting includes damage, losses and objectives.
+
+## Architecture
+- main.py / mechgame/runner.py: entry point, scenario setup and command loop.
+- match.py: match state, round progression and resolution.
+- entities.py / mechs.py / catalog.py: live entities, equipment and reusable content factories.
+- teams.py / ai.py: team and squad state, planning, movement and combat.
+- coordination.py / recon.py / presence.py / reinforcements.py / fire_support.py / ambush.py: specialized tactical systems.
+- world.py / terrain.py / stamps.py / patrols.py / formation.py / travel.py: terrain, routes and movement.
+- radar.py / artillery.py / effects.py: sensing, indirect fire and terrain effects.
+- raid.py / missions.py / objectives.py: mission setup, objectives and support requests.
+- commands/ / ui/: command handling and terminal presentation.
+- tests/: regression tests; scripts.benchmark_maps: map profiling.
+
+## Proposed design guardrails (subject to user confirmation)
+- AI decisions should use observed or legitimately shared information, not hidden live enemy state.
+- Debug overlays should not change simulation decisions or intelligence.
+- Preserve player control, distinct mech roles, meaningful terrain and resource constraints.
+- Keep order precedence explicit; emergency behavior and mission-specific rules should be tested against standing and player orders.
+- Prefer specialized modules and reusable catalog factories over scenario-specific duplication.
+- Use deterministic seeded tests for simulation changes; profile before expanding map sizes.
+- Record new confirmed design decisions here and actionable work in TODO.md.
+
+## Future scope, not yet specified
+Campaign flow, persistence, pilot progression, faction doctrine, recovery/capture and broader mission types are unfinished. Detailed rules and priorities require user confirmation; do not infer them from this document.
+
+## Verification
+Run `python -m unittest discover -s tests` and, for scaling changes, `python -m scripts.benchmark_maps --sizes 100 200 300`. This document is based on static inspection, not a fresh test run.
