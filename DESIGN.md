@@ -5,6 +5,13 @@ Status: living document reconstructed from the repository at 74acacd (2026-11-29
 ## Vision
 A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete information, squad coordination and combined arms. Python 3.10+. See README.md for controls and setup.
 
+## Confirmed campaign vision
+- The main game combines tactical map decisions with broader decisions in a persistent campaign mode.
+- Mech and pilot losses can be permanent; tactical decisions must weigh those losses against mission objectives.
+- Campaign mode includes research and contract decisions.
+- Narrative is lightweight, delivered through descriptions and guides rather than requiring a heavily scripted story.
+- Exact research mechanics, contract structure, recovery rules, economy and campaign progression remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
@@ -39,7 +46,7 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Record new confirmed design decisions here and actionable work in TODO.md.
 
 ## Future scope, not yet specified
-Campaign flow, persistence, pilot progression, faction doctrine, recovery/capture and broader mission types are unfinished. Detailed rules and priorities require user confirmation; do not infer them from this document.
+Campaign implementation, persistence, pilot progression, faction doctrine, recovery/capture and broader mission types are unfinished. Detailed rules and priorities require user confirmation; do not infer them from this document.
 
 ## Verification
 Run `python -m unittest discover -s tests` and, for scaling changes, `python -m scripts.benchmark_maps --sizes 100 200 300`. This document is based on static inspection, not a fresh test run.
