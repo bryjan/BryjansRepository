@@ -27,6 +27,13 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Skipping advances the campaign turn, allowing research and repairs to progress while recurring expenses remain payable. Contract rerolls are not free.
 - Exact rates, research and repair durations, contract generation and financial failure rules remain open.
 
+## Confirmed contract reputation and intelligence
+- The mercenary corporation has separate reputation values for each mission type and each other contract-issuing faction.
+- Better contract intelligence must be unlocked.
+- Contract intelligence must be truthful: uncertainty is represented by wider ranges of possible conditions, not incorrect information.
+- Improved intelligence narrows uncertainty while remaining consistent with actual contract conditions.
+- Reputation effects, unlock mechanisms, intelligence fields, difficulty scaling and numerical ranges remain undecided.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
