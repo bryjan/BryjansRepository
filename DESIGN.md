@@ -72,6 +72,12 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Individual personality remains relevant under leadership influence.
 - Exact trait definitions, assessment variance formulas, leadership influence strength and interaction with orders remain open.
 
+## Confirmed command hierarchy
+- The player acts as their own team commander; there is no separate persistent player commander character, stats or progression.
+- AI team-level decisions are governed by faction AI decision-making rather than an individually identifiable or tracked commander entity.
+- Individual pilot and squad leader personality and progression remain relevant at their respective tactical levels.
+- Specific faction doctrine parameters and their interaction with team planning remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
