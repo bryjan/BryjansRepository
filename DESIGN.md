@@ -6,6 +6,10 @@ Status: living document reconstructed from the repository at 74acacd (2026-11-29
 A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete information, squad coordination and combined arms. Python 3.10+. See README.md for controls and setup.
 
 ## Confirmed campaign vision
+- Campaign means the replayable mercenary mode throughout this project unless explicitly qualified.
+- A more narrative-driven campaign is a distant possibility, outside current development scope.
+- At campaign start the player chooses a faction, providing a unique starting scenario, campaign effects and unlocks.
+- Exact faction identities, effects, unlock conditions and ongoing faction relationships remain undecided.
 - The main game combines tactical map decisions with broader decisions in a persistent campaign mode.
 - Mech and pilot losses can be permanent; tactical decisions must weigh those losses against mission objectives.
 - Campaign mode includes research and contract decisions.
