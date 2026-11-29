@@ -577,6 +577,12 @@ class Entity: #a character on the map
         ]
         if self.directlyVisibleEnemies:
             self.noteCombat("enemy in visual range")
+        if self.mechClass.shareData:
+            self.team.presence.see(self.visibleCells, self.directlyVisibleEnemies, matchInfo.matchRound)
+            for enemy in self.directlyVisibleEnemies:
+                dx, dy = enemy.pos[0] - enemy.turnStartPos[0], enemy.pos[1] - enemy.turnStartPos[1]
+                self.team.presence.record(("contact", id(enemy)), enemy.pos, matchInfo.matchRound, 100,
+                                          velocity=(dx, dy), signature=enemy.radarSig)
         radar.refresh_tracked_enemies(self)
 
     def getVisuals(self, matchInfo):

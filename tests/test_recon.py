@@ -1,6 +1,7 @@
 """Unknown-source hits, sound snapshots, stale-area search and scouting shells."""
 
 import random
+import math
 import unittest
 
 from mechgame.runner import Game
@@ -62,7 +63,9 @@ class ReconTests(unittest.TestCase):
         self.assertNotEqual(sound.position, tuple(self.shooter.pos))
         self.shooter.pos = [2, 2]
         recon.prepare(self.match, self.squad)
-        self.assertEqual(self.squad.investigationPosition, sound.position)
+        # Search a broad bearing region, never the hidden gun's new position.
+        self.assertLessEqual(math.dist(self.squad.investigationPosition, sound.position), 12)
+        self.assertNotEqual(self.squad.investigationPosition, tuple(self.shooter.pos))
         execute_squad_movement(self.match, self.squad)
         self.assertGreater(listener.pos[0], 10)
 

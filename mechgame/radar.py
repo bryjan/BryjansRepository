@@ -66,7 +66,7 @@ def refresh(match_info):
         for entity in match_info.entities
         if entity.radarOn and entity.mechClass.radarPower > 0
     ]
-    source_state = tuple(
+    source_state = (match_info.matchRound, tuple(
         (
             id(entity),
             tuple(entity.pos),
@@ -75,7 +75,7 @@ def refresh(match_info):
             entity.sensorBoostMultiplier,
         )
         for entity in sources
-    )
+    ))
     if source_state == match_info._radarSourceState:
         return
 
@@ -143,8 +143,16 @@ def project_scan(source, match_info):
             if target.team != source.team:
                 radar_contacts.append(target)
                 remember_contact(source.team, target, contact_power)
+                if source.mechClass.shareData:
+                    level = detection_level(contact_power, target)
+                    motion = (target.pos[0] - target.turnStartPos[0], target.pos[1] - target.turnStartPos[1]) if level >= 3 else (0, 0)
+                    source.team.presence.record(("contact", id(target)), target.pos, match_info.matchRound,
+                                                25 + level * 20, velocity=motion, signature=target.radarSig)
                 record_contact_report(source, match_info, contact_power, target)
 
+    if source.mechClass.shareData:
+        source.team.presence.scan(id(source), match_info.matchRound, best_power,
+                                  (("contact", id(target)) for target in radar_contacts))
     # Contacts belong to the whole squad, not solely to the emitting mech.
     for contact in radar_contacts:
         if contact not in source.squad.radarTrackedEnemies:

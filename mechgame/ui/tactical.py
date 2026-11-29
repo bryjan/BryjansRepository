@@ -2,6 +2,7 @@
 
 import termcolor
 import textwrap
+import math
 from mechgame.mechs import MAX_HULL_ART_HEIGHT
 from mechgame import radar
 
@@ -371,6 +372,14 @@ def _display_overview_chunk(matchInfo, chunk):
     viewing_team = matchInfo.pov.team
     visibility = viewing_team.mapVisibility
     chunk_tiles = {tuple(cell.pos) for row in chunk for cell in row}
+    heat_team = getattr(matchInfo, "presenceDebugTeam", None)
+    if heat_team is not None:
+        from ..presence import REGION_SIZE
+        scores = heat_team.presence.scores(matchInfo, heat_team)
+        heat = max((scores.get((x // REGION_SIZE, y // REGION_SIZE), 0) for x, y in chunk_tiles), default=0)
+        symbol = str(min(9, max(1, math.ceil(heat / 10)))) if heat >= .05 else "."
+        print(termcolor.colored(symbol, "red" if heat >= 30 else "yellow" if heat >= .05 else "dark_grey"), end=" ")
+        return
     terrain_revealed = visibility.debug_reveal_all or visibility.show_all_terrain
     known_tiles = None if terrain_revealed else viewing_team.exploredTiles
     visible_tiles = chunk_tiles if known_tiles is None else chunk_tiles & known_tiles
@@ -456,6 +465,14 @@ def _display_overview_chunk(matchInfo, chunk):
 
 def print_overview(matchInfo, command_text=None, right_panel=None):
     """Render the team's strategic map with an optional map-specific panel."""
+    heat_team = getattr(matchInfo, "presenceDebugTeam", None)
+    if heat_team is not None and right_panel is None:
+        right_panel = (f"PRESENCE: {heat_team.name}", [
+            "1–9: increasing suspicion. Dots: no estimate.",
+            "Scores are not probabilities or actual enemy positions.",
+            "Typical movement: 3 tiles per round; old estimates spread and fade.",
+            "Map debug 'h': cycle teams and turn this view off.",
+        ])
     window_width = min(matchInfo.windowWidth, matchInfo.mapWidth)
     window_height = min(matchInfo.windowHeight, matchInfo.mapHeight)
     chunks = _overview_chunks(matchInfo, window_width, window_height)

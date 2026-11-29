@@ -67,6 +67,7 @@ class MatchInfo:
         # Debug-only strategic-map overlay. Tactical locations remain hidden
         # during ordinary play until this is deliberately toggled in map view.
         self.showTacticalLocations = False
+        self.presenceDebugTeam = None
         # Radar coverage is cached until a source changes in a meaningful way.
         self._radarSourceState = None
         self.advTurn = False #did POV take a turn ending action (ap costing). reading reports dont advance the turn, moving would, ect.
@@ -162,6 +163,7 @@ class MatchInfo:
         for team in self.teamList:
             team.radarContacts.clear()
             team.currentObservationRound = self.matchRound
+            team.presence.advance(self.matchRound)
 
     def _next_operational_slot(self, current_squad):
         """Find the next non-empty squad and whether that crosses a round."""

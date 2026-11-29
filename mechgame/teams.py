@@ -428,6 +428,8 @@ class Team:
         self.lastEngagedRound = -100
         self.currentObservationRound = 0
         self.lastSeenRound = {}
+        from .presence import PresenceMap
+        self.presence = PresenceMap()
         self.searchUntilRound = -1
         self.searchFocus = None
         self.heardFireContacts = []

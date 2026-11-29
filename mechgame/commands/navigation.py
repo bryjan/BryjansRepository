@@ -61,10 +61,12 @@ def debugMapMenu(matchInfo):
             f"'v' Reveal unseen units: {reveal_state}",
             "'o' Enemy squad orders",
             "'l' Enemy AI logs and reports",
+            f"'h' Presence heat map: {matchInfo.presenceDebugTeam.name if matchInfo.presenceDebugTeam else 'OFF'} (cycle teams/off)",
+            "Heat: 1–9 suspicion, not probability; expands about 3 tiles/round.",
         ]
         pv.print_overview(
             matchInfo,
-            command_text="Debug: 't' markers | 'f' fog | 'v' reveal all | 'o' enemy orders | 'l' enemy logs | 'x' return to map",
+            command_text="Debug: 't' markers | 'f' fog | 'v' reveal all | 'h' presence heat | 'o' enemy orders | 'l' enemy logs | 'x' return to map",
             right_panel=("MAP DEBUG", entries),
         )
         choice = input("Map debug: ").strip().lower()
@@ -72,6 +74,10 @@ def debugMapMenu(matchInfo):
             return
         if choice == "t":
             matchInfo.showTacticalLocations = not matchInfo.showTacticalLocations
+            continue
+        if choice == "h":
+            views = [None, *matchInfo.teamList]
+            matchInfo.presenceDebugTeam = views[(views.index(matchInfo.presenceDebugTeam) + 1) % len(views)]
             continue
         if choice == "f":
             visibility.show_all_terrain = not visibility.show_all_terrain

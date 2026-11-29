@@ -32,6 +32,7 @@ def hear_fire(match, listener, shooter, weapon):
     squad.soundContacts = squad.soundContacts[-8:]
     listener.team.searchUntilRound = max(listener.team.searchUntilRound, match.matchRound + 3)
     if listener.mechClass.shareData:
+        listener.team.presence.record(("sound", direction, match.matchRound), position, match.matchRound, 30, uncertainty=8)
         listener.team.heardFireContacts = [sound for sound in listener.team.heardFireContacts
                                          if sound.round >= match.matchRound - 2
                                          and (sound.weapon, sound.direction) != (weapon.name, direction)]
@@ -64,6 +65,8 @@ def unknown_damage(match, defender, attacker):
     squad.unknownThreatPositions[defender] = tuple(defender.pos)
     team.searchUntilRound = max(team.searchUntilRound, match.matchRound + 5)
     team.searchFocus = tuple(defender.pos)
+    if defender.mechClass.shareData:
+        team.presence.record(("damage", id(defender), match.matchRound), defender.pos, match.matchRound, 25, uncertainty=12)
     defender.report(match, "Taking damage from an unknown source: reposition and investigate firing sounds or unseen areas.", critical=True)
 
 
@@ -97,6 +100,9 @@ def oldest_area(match, squad, focus=None):
             if not stale:
                 continue
             point = min(stale, key=lambda pos: (team.lastSeenRound.get(pos, -1), math.dist(pos, center)))
+            region = (point[0] // 5, point[1] // 5)
+            if any(owner is not squad and claimed == region for owner, claimed in team.presence.claims.items()):
+                continue
             if point in team.exploredTiles or team.mapVisibility.show_all_terrain:
                 terrain = match.map[point[1]][point[0]].terrain
                 if not terrain.passable or terrain.requireFloat and not (leader.flying or leader.mechClass.canFloat or leader.size == 6):
@@ -124,10 +130,26 @@ def prepare(match, squad):
     # Explicit player orders retain priority except immediate evasion.
     if squad.manualOrder:
         return
-    if getattr(squad.currentGoal, "kind", "") in {"return_to_defend", "reinforce"}:
+    if (getattr(squad.currentGoal, "kind", "") in {"return_to_defend", "reinforce", "defend_location", "attack", "attack_military_base"}
+            or squad.combatPosture == "attack"):
         # A recall is more urgent than investigating a sound or stale area.
         # Immediate evasive movement is still handled separately.
         return
+    if squad.combinedAttack is not None or squad.ambushLocation is not None and not squad.ambushTriggered:
+        return
+    goal_kind = getattr(squad.currentGoal, "kind", "")
+    normal_patrol = goal_kind in {"patrol", "patrol_map", "patrol_location", "eliminate_enemies"} or squad.movementBehavior == "road_patrol"
+    if (normal_patrol and squad.team.presence.known_enemy_presence
+            and not any(other.inCombat for other in squad.team.squadsList)):
+        squad.investigationPosition = squad.team.presence.search_target(match, squad)
+        if squad.investigationPosition is None:
+            squad.investigationPosition = oldest_area(match, squad)
+            if squad.investigationPosition is not None:
+                x, y = squad.investigationPosition
+                squad.team.presence.claims[squad] = (x // 5, y // 5)
+        if squad.investigationPosition is not None:
+            squad.logAI(match, f"Search suspected enemy presence at {squad.investigationPosition}.")
+            return
     if sound is not None:
         squad.investigationPosition = sound.position
         return

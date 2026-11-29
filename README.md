@@ -82,6 +82,24 @@ team/squad orders, goals, patrol/ambush/attack state and unit resources; choose
 intentionally expose debug information without changing fog, enemy report read
 flags or the AI's own knowledge. Each squad retains its last 200 decision entries.
 
+## Enemy-presence estimates
+
+All game modes use a shared team enemy-presence model. Sightings and radar fixes
+seed cached 5×5-region suspicion scores; sounds and unknown-source hits seed
+broader uncertain areas. Last-known positions disperse by three movement steps
+per round, with known movement bias, terrain barriers and gradual decay. The
+model stores snapshots and never follows hidden live enemy positions. Empty
+visual coverage reduces suspicion; radar misses only reduce estimates for a
+signature the scan could detect. Terrain reveal alone does not clear suspicion.
+
+Once enemy presence is known and the whole team is out of combat, normal AI
+patrols prioritize distinct suspected regions, balancing suspicion against travel
+distance. After evidence fades they search stale/unseen ground. Fixed guards,
+ambushes, attacks, recalls, reinforcement responses and player orders retain
+priority. In the map debug menu, `'h'` cycles each team's heat view and off:
+digits 1–9 mean increasing suspicion, not probabilities; dots mean no estimate.
+This view does not alter fog or reveal actual hidden units.
+
 ## Map size and profiling
 
 Run `python -m scripts.benchmark_maps --sizes 100 200 300` for a repeatable

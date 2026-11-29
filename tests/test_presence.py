@@ -1,0 +1,136 @@
+"""Enemy-presence estimates respect observations, terrain and squad duties."""
+
+import random
+import unittest
+from unittest.mock import patch
+
+from mechgame.presence import PresenceMap
+from mechgame.runner import Game
+from mechgame.ai import SquadGoal
+from mechgame import recon, radar
+from mechgame.commands.navigation import debugMapMenu
+from mechgame.ui import tactical
+
+
+class PresenceTests(unittest.TestCase):
+    def setUp(self):
+        self.match = Game(map_size=40, rng=random.Random(0)).create_match()
+        self.team = self.match.teamList[1]
+        self.squad = self.team.squadsList[0]
+        self.model = self.team.presence
+        self.team.mapVisibility.show_all_terrain = True
+        for row in self.match.map[1:-1]:
+            for cell in row[1:-1]:
+                cell.terrain = self.match.plains
+
+    def test_contact_spreads_three_steps_per_round_and_decays(self):
+        self.model.record("contact", (12, 12), 0, 100)
+        first = dict(self.model.scores(self.match, self.team))
+        self.assertEqual(first, {(2, 2): 100})
+        self.match.matchRound = 2
+        later = self.model.scores(self.match, self.team)
+        self.assertGreater(len(later), 1)
+        self.assertLess(sum(later.values()), 100)
+        self.assertTrue(all(1 <= x <= 3 and 1 <= y <= 3 for x, y in later))
+        self.match.matchRound = 13
+        self.assertEqual(self.model.scores(self.match, self.team), {})
+
+    def test_empty_visual_clears_suspicion_without_terrain_reveal_counting_as_search(self):
+        self.model.record("contact", (12, 12), 0, 100)
+        self.assertEqual(sum(self.model.scores(self.match, self.team).values()), 100)
+        self.model.see([self.match.map[12][12]], [], 0)
+        self.assertEqual(sum(self.model.scores(self.match, self.team).values()), 0)
+
+    def test_known_wall_blocks_propagation(self):
+        for y in range(1, 39):
+            self.match.map[y][15].terrain = self.match.blank
+        self.model.record("contact", (12, 12), 0, 100)
+        self.match.matchRound = 3
+        self.assertTrue(all(x < 3 for x, _ in self.model.scores(self.match, self.team)))
+
+    def test_radar_clear_requires_sufficient_detection_power(self):
+        self.model.record("contact", (12, 12), 0, 100, signature=100)
+        self.match.matchRound = 1
+        baseline = sum(self.model.scores(self.match, self.team).values())
+        coverage = {(x, y): 200 for x in range(9, 16) for y in range(9, 16)}
+        self.model.scan("scanner", 1, coverage, [])
+        self.assertAlmostEqual(sum(self.model.scores(self.match, self.team).values()), baseline)
+        self.model.scan("scanner", 1, {point: 400 for point in coverage}, [])
+        self.assertLess(sum(self.model.scores(self.match, self.team).values()), baseline / 2)
+
+    def test_patrol_searches_only_when_whole_team_is_out_of_combat(self):
+        self.model.record("contact", (25, 25), 0, 100, uncertainty=6)
+        self.squad.currentGoal = SquadGoal("patrol", "patrol", "patrol_location", 100, ((10, 10),))
+        recon.prepare(self.match, self.squad)
+        self.assertIsNotNone(self.squad.investigationPosition)
+        self.squad.investigationPlannedRound = -1
+        self.squad.squadLead.inCombat = True
+        recon.prepare(self.match, self.squad)
+        self.assertIsNone(self.squad.investigationPosition)
+
+    def test_guards_and_reinforcements_keep_orders(self):
+        self.model.record("contact", (25, 25), 0, 100)
+        for kind in ("defend_location", "return_to_defend", "reinforce", "attack", "attack_military_base"):
+            self.squad.currentGoal = SquadGoal(kind, kind, kind, 150, ((10, 10),))
+            self.squad.investigationPlannedRound = -1
+            recon.prepare(self.match, self.squad)
+            self.assertIsNone(self.squad.investigationPosition)
+
+    def test_region_claims_avoid_duplicate_search_and_reset_each_round(self):
+        self.model.record("contact", (25, 25), 0, 100, uncertainty=8)
+        first = self.model.search_target(self.match, self.squad)
+        self.model.claims[object()] = self.model.claims.pop(self.squad)
+        second = self.model.search_target(self.match, self.squad)
+        self.assertNotEqual((first[0] // 5, first[1] // 5), (second[0] // 5, second[1] // 5))
+        self.model.advance(1)
+        self.assertFalse(self.model.claims)
+
+    def test_debug_heat_view_does_not_reveal_terrain(self):
+        original = set(self.match.pov.team.exploredTiles)
+        with patch("builtins.input", side_effect=["h", "x"]), patch("mechgame.commands.navigation.pv.print_overview"):
+            debugMapMenu(self.match)
+        self.assertIs(self.match.presenceDebugTeam, self.match.teamList[0])
+        self.match.presenceDebugTeam.presence.record("sound", (12, 12), 0, 30)
+        with patch("builtins.print") as output:
+            tactical._display_overview_chunk(self.match, [[self.match.map[12][12]]])
+        self.assertTrue(output.called)
+        self.assertEqual(self.match.pov.team.exploredTiles, original)
+
+    def test_known_motion_biases_spread_without_extending_three_step_radius(self):
+        self.model.record("contact", (12, 12), 0, 100, velocity=(1, 0))
+        self.match.matchRound = 1
+        scores = self.model.scores(self.match, self.team)
+        self.assertGreater(scores[(3, 2)], scores[(1, 2)])
+        self.assertTrue(all(1 <= x <= 3 and 1 <= y <= 3 for x, y in scores))
+
+    def test_shared_visual_fix_is_a_snapshot_not_live_hidden_tracking(self):
+        observer = self.squad.squadLead
+        enemy = self.match.playerSquad.squadLead
+        observer.pos, enemy.pos = [10, 10], [12, 12]
+        observer.mechClass.shareData = True
+        observer.getVis(self.match)
+        key = ("contact", id(enemy))
+        self.assertEqual(self.model.evidence[key].position, (12, 12))
+        enemy.pos = [35, 35]
+        self.assertEqual(self.model.evidence[key].position, (12, 12))
+
+    def test_stationary_radar_reobserves_after_round_cache_expires(self):
+        observer = self.squad.squadLead
+        observer.mechClass.shareData = True
+        observer.mechClass.radarPower = 600
+        observer.radarOn = True
+        observer.pos = [10, 10]
+        enemy = self.match.playerSquad.squadLead
+        enemy.pos, enemy.radarSig = [12, 12], 100
+        radar.refresh(self.match)
+        key = ("contact", id(enemy))
+        self.assertEqual(self.model.evidence[key].round, 0)
+        self.match.matchRound = self.team.currentObservationRound = 1
+        self.model.advance(1)
+        self.team.radarContacts.clear()
+        radar.refresh(self.match)
+        self.assertEqual(self.model.evidence[key].round, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
