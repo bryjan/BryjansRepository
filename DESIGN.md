@@ -34,6 +34,14 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Improved intelligence narrows uncertainty while remaining consistent with actual contract conditions.
 - Reputation effects, unlock mechanisms, intelligence fields, difficulty scaling and numerical ranges remain undecided.
 
+## Confirmed research and technology access
+- Research combines internal faction-specific research and external acquisition of technology/access.
+- The corporation researches the unique research tree of its starting faction.
+- External unlocks can be earned by retrieving a required quantity of a particular mech frame.
+- Good reputation with another faction can grant temporary access to mechs.
+- Distinguish earned unlocks from reputation-dependent temporary access.
+- Research costs, prerequisites, durations, recovery thresholds, access thresholds and consequences of losing access (including treatment of already-owned equipment) remain undecided.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
