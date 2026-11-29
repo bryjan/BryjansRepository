@@ -95,7 +95,10 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Recovery yields depend on the condition of recovered mechs and pilots; recovery does not guarantee an operational mech.
 - Without battlefield control, mechs must be physically retrieved during the mission to be recovered.
 - Without battlefield control, ejected pilots have mission-type-dependent probabilities of dying, returning or becoming lost.
-- Exact recovery yields, retrieval mechanics, pilot outcome probabilities and the long-term status of lost pilots remain open.
+- Recovered mechs in good condition can contribute to both technology unlock progress and class inventory, with a study period required.
+- Recovered mechs in poor condition contribute only to technology unlock progress, not usable class inventory.
+- No mutually exclusive choice between research and inventory recovery is required.
+- Exact condition thresholds, study duration, repair interaction, retrieval mechanics, pilot outcome probabilities and the long-term status of lost pilots remain open.
 
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
