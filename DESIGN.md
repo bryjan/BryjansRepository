@@ -64,6 +64,14 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Permanent pilot loss removes accumulated individual progression.
 - Exact rank thresholds, trait effects and probabilities, skill trees, certification prerequisites, training costs, salary modifiers and health/recovery rules remain open.
 
+## Confirmed personality and leadership
+- Pilot personality traits influence autonomous tactical decisions as well as mechanical performance where appropriate.
+- Many traits should combine benefits and drawbacks; purely beneficial or detrimental traits are acceptable, particularly earned traits.
+- Squad leader skills improve combat assessment by reducing the natural variance in the existing assessment system, without granting hidden information.
+- Leadership also shifts the collective personality and behavior of the squad, influencing individual pilots' tendencies. A capable leader can encourage a cautious pilot to push further.
+- Individual personality remains relevant under leadership influence.
+- Exact trait definitions, assessment variance formulas, leadership influence strength and interaction with orders remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
