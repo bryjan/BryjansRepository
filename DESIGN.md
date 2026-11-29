@@ -42,6 +42,15 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Distinguish earned unlocks from reputation-dependent temporary access.
 - Research costs, prerequisites, durations, recovery thresholds, access thresholds and consequences of losing access (including treatment of already-owned equipment) remain undecided.
 
+## Confirmed mech inventory and acquisition
+- Campaign mech inventory tracks quantities by size class, not individually persistent mech designs.
+- Specific mech types are selected at deployment from available design unlocks and class inventory.
+- Class 2 mechs can be purchased directly.
+- Class 3 mechs can be purchased when a friendly faction has the necessary capability.
+- Faction unlocks can enable internal construction of larger mechs; functionally, construction uses the same acquisition abstraction as purchasing.
+- Avoid individual mech inventory micromanagement to suit the ASCII interface.
+- Repair accounting, damage persistence, deployment configuration details, costs and exact access restrictions remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
