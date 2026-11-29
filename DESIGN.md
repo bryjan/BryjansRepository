@@ -108,6 +108,13 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - This endgame transition is also the intended starting point of the future, more narrative-driven campaign; that expanded narrative campaign remains outside current development scope.
 - Exact research triggers, mission sequences, faction identities, victory conditions and post-endgame play remain open.
 
+## Confirmed setting and technology
+- The game takes place in a fictional solar system, not our own.
+- The setting strikes a middle ground between grounded and speculative science fiction.
+- Logistics and resource constraints remain meaningful despite advanced technology.
+- Energy beam weapons and comparable speculative technologies fit the setting.
+- System geography, faction identities, technological limits and specific logistical abstractions remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
