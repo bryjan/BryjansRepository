@@ -49,7 +49,11 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Class 3 mechs can be purchased when a friendly faction has the necessary capability.
 - Faction unlocks can enable internal construction of larger mechs; functionally, construction uses the same acquisition abstraction as purchasing.
 - Avoid individual mech inventory micromanagement to suit the ASCII interface.
-- Repair accounting, damage persistence, deployment configuration details, costs and exact access restrictions remain open.
+- Surviving mechs return to their class inventory pool; damaged mechs require repairs before becoming available for deployment.
+- Track operational and under-repair quantities by class rather than persistent individual component damage between missions.
+- Destroyed and unrecovered mechs are permanently deducted from inventory.
+- Repairs cost both credits and campaign turns, proportional to damage sustained. Downtime allows repairs to progress.
+- Exact repair formulas, scheduling, deployment configuration details, costs and access restrictions remain open.
 
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
