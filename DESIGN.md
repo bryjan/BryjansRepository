@@ -16,6 +16,14 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Narrative is lightweight, delivered through descriptions and guides rather than requiring a heavily scripted story.
 - Exact research mechanics, contract structure, recovery rules, economy and campaign progression remain open.
 
+## Confirmed campaign economy
+- The player operates a mercenary corporation.
+- Campaign progression is contract-based and turn-based.
+- Contracts are randomly rolled and may be skipped.
+- Recurring pilot salary expenses depend on the number of pilots.
+- Recurring mech upkeep depends on the number and classes of available mechs.
+- Exact expense timing, skip consequences, rates, contract generation and financial failure rules remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
