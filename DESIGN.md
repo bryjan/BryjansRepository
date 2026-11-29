@@ -81,7 +81,9 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 ## Confirmed battle scale
 - Intended maximum battle size is 20 mechs per side (40 total).
 - Use a flat deployment count limit, starting at six mechs for the player and upgradeable toward 20.
-- Upgrade mechanism and timing remain to be clarified (campaign progression versus during a tactical match).
+- Deployment capacity upgrades occur during campaign progression, not during tactical battles.
+- Tactical reinforcements are permitted, subject to the overall 40-mech battle cap.
+- Reinforcement sources, arrival rules, interaction with initial deployment capacity, and whether the cap counts concurrent or cumulative deployed mechs remain open.
 - This is a deployment limit, not a confirmed limit on corporate inventory or pilot roster size.
 
 ## Current gameplay
