@@ -78,6 +78,12 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Individual pilot and squad leader personality and progression remain relevant at their respective tactical levels.
 - Specific faction doctrine parameters and their interaction with team planning remain open.
 
+## Confirmed battle scale
+- Intended maximum battle size is 20 mechs per side (40 total).
+- Use a flat deployment count limit, starting at six mechs for the player and upgradeable toward 20.
+- Upgrade mechanism and timing remain to be clarified (campaign progression versus during a tactical match).
+- This is a deployment limit, not a confirmed limit on corporate inventory or pilot roster size.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
