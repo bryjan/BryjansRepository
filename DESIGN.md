@@ -22,7 +22,10 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Contracts are randomly rolled and may be skipped.
 - Recurring pilot salary expenses depend on the number of pilots.
 - Recurring mech upkeep depends on the number and classes of available mechs.
-- Exact expense timing, skip consequences, rates, contract generation and financial failure rules remain open.
+- Each campaign turn begins with salary and upkeep payments, followed by review of randomly generated contracts and management of research, roster and equipment.
+- Accept a contract or skip the turn. If deployed, resolve the tactical battle and process rewards, damage and permanent losses before advancing.
+- Skipping advances the campaign turn, allowing research and repairs to progress while recurring expenses remain payable. Contract rerolls are not free.
+- Exact rates, research and repair durations, contract generation and financial failure rules remain open.
 
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
