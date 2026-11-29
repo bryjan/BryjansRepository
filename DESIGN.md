@@ -55,6 +55,15 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Repairs cost both credits and campaign turns, proportional to damage sustained. Downtime allows repairs to progress.
 - Exact repair formulas, scheduling, deployment configuration details, costs and access restrictions remain open.
 
+## Confirmed pilot persistence and progression
+- Pilots are individually persistent characters with identity, experience, skills, certifications, health, salary and combat history.
+- Deployment is pilot-first: select a pilot, then choose from mech designs that the pilot is qualified to operate, the corporation has access to, and the operational class inventory can supply.
+- Pilots begin with personality traits and may acquire additional traits during after-action resolution.
+- Acquired traits are semi-random and influenced by events experienced by that pilot during battle.
+- On ranking up, the player selects and pays for skills and certifications; these may also affect recurring pilot salary.
+- Permanent pilot loss removes accumulated individual progression.
+- Exact rank thresholds, trait effects and probabilities, skill trees, certification prerequisites, training costs, salary modifiers and health/recovery rules remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
