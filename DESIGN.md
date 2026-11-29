@@ -88,6 +88,15 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Reinforcement sources, arrival rules, interaction with initial deployment capacity and per-side reinforcement allocation remain open.
 - This is a deployment limit, not a confirmed limit on corporate inventory or pilot roster size.
 
+## Confirmed battlefield recovery
+- Recovery occurs both during tactical battles and in after-action resolution.
+- The player controls the battlefield at match end when all enemy forces have withdrawn or been destroyed.
+- With battlefield control, automatically recover all abandoned mechs and surviving ejected pilots.
+- Recovery yields depend on the condition of recovered mechs and pilots; recovery does not guarantee an operational mech.
+- Without battlefield control, mechs must be physically retrieved during the mission to be recovered.
+- Without battlefield control, ejected pilots have mission-type-dependent probabilities of dying, returning or becoming lost.
+- Exact recovery yields, retrieval mechanics, pilot outcome probabilities and the long-term status of lost pilots remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
