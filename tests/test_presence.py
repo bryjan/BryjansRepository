@@ -131,6 +131,58 @@ class PresenceTests(unittest.TestCase):
         radar.refresh(self.match)
         self.assertEqual(self.model.evidence[key].round, 1)
 
+    def test_incremental_scores_match_cold_rebuild_after_observations(self):
+        self.model.record("contact", (12, 12), 0, 100, signature=100)
+        self.model.scores(self.match, self.team)
+        spread = self.model._spreads["contact"]
+        for turn in range(1, 5):
+            self.match.matchRound = turn
+            self.model.advance(turn)
+            self.model.see([self.match.map[12][12]], [], turn)
+            incremental = self.model.scores(self.match, self.team)
+            self.assertIs(self.model._spreads["contact"], spread)
+            cold = PresenceMap()
+            cold.evidence = dict(self.model.evidence)
+            cold.cleared = dict(self.model.cleared)
+            expected = cold.scores(self.match, self.team)
+            self.assertEqual(incremental.keys(), expected.keys())
+            for region in expected:
+                self.assertAlmostEqual(incremental[region], expected[region])
+
+    def test_observations_do_not_rewalk_the_contact_area(self):
+        self.model.record("contact", (12, 12), 0, 100)
+        self.match.matchRound = 3
+        self.model.scores(self.match, self.team)
+        spread = self.model._spreads["contact"]
+        reached = set(spread.reached)
+        self.model.see([self.match.map[12][12]], [], 3)
+        self.model.scores(self.match, self.team)
+        self.assertIs(self.model._spreads["contact"], spread)
+        self.assertEqual(spread.reached, reached)
+
+    def test_lazy_search_retains_destination_without_building_heat_each_round(self):
+        self.model.record("contact", (30, 30), 0, 100)
+        self.squad.squadLead.pos = [5, 5]
+        target = self.model.search_target(self.match, self.squad)
+        self.match.matchRound = 1
+        self.model.advance(1)
+        with patch.object(self.model, "scores", side_effect=AssertionError("unneeded heat rebuild")):
+            self.assertEqual(self.model.search_target(self.match, self.squad), target)
+        self.model.see([self.match.map[target[1]][target[0]]], [], 1)
+        self.assertNotEqual(self.model.search_target(self.match, self.squad), target)
+
+    def test_newly_observed_barrier_invalidates_affected_spread(self):
+        self.model.record("contact", (12, 12), 0, 100)
+        self.match.matchRound = 3
+        self.model.scores(self.match, self.team)
+        previous = self.model._spreads["contact"]
+        for y in range(1, 39):
+            self.match.map[y][15].terrain = self.match.blank
+        self.model.see([self.match.map[y][15] for y in range(1, 39)], [], 3)
+        self.model.scores(self.match, self.team)
+        self.assertIsNot(self.model._spreads["contact"], previous)
+        self.assertTrue(all(x < 15 for x, _ in self.model._spreads["contact"].reached))
+
 
 if __name__ == "__main__":
     unittest.main()

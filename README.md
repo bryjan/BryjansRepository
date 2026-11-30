@@ -100,6 +100,17 @@ priority. In the map debug menu, `'h'` cycles each team's heat view and off:
 digits 1–9 mean increasing suspicion, not probabilities; dots mean no estimate.
 This view does not alter fog or reveal actual hidden units.
 
+Presence calculations are lazy: evidence is recorded immediately, but heat is
+built only for a search decision or the debug view. Each contact retains its
+reachable cells and frontier, expanding only the additional three-step ring.
+Visual/radar updates re-score affected regions; newly learned barriers reset
+affected contact areas. Squads retain useful destinations until searched or
+until another region scores at least 50% better after new evidence.
+
+Run `python -m scripts.benchmark_presence --entities 40` to compare cold,
+incremental, observation-only and cached updates. Performance fixtures support
+at most 50 actual entities; this is a test budget, not a new gameplay limit.
+
 ## Map size and profiling
 
 Run `python -m scripts.benchmark_maps --sizes 100 200 300` for a repeatable

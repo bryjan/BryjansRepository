@@ -19,6 +19,41 @@ class Evidence:
     signature: float | None = None
 
 
+class _Spread:
+    """Retain visited cells and an unexpanded boundary for one observation."""
+    def __init__(self, item):
+        self.item = item
+        self.reached = {item.position}
+        self.frontier = deque([(item.position, 0)])
+        self.bins = {}
+        self.raw = {}
+        self.total = 0
+        self.changed = set()
+        self.add(item.position)
+
+    def add(self, point):
+        dot = sum((point[i] - self.item.position[i]) * self.item.velocity[i] for i in (0, 1))
+        weight = 1.5 if dot > 0 else .75 if dot < 0 else 1
+        region = (point[0] // REGION_SIZE, point[1] // REGION_SIZE)
+        self.bins.setdefault(region, {})[point] = weight
+        self.total += weight
+        self.changed.add(region)
+
+    def expand(self, radius, match, team):
+        while self.frontier and self.frontier[0][1] < radius:
+            point, distance = self.frontier.popleft()
+            for dx, dy in ((-1,-1), (0,-1), (1,-1), (-1,0), (1,0), (-1,1), (0,1), (1,1)):
+                candidate = (point[0] + dx, point[1] + dy)
+                if candidate in self.reached or not (0 < candidate[0] < match.mapWidth - 1 and 0 < candidate[1] < match.mapHeight - 1):
+                    continue
+                if candidate in team.exploredTiles or team.mapVisibility.show_all_terrain:
+                    if not match.map[candidate[1]][candidate[0]].terrain.passable:
+                        continue
+                self.reached.add(candidate)
+                self.frontier.append((candidate, distance + 1))
+                self.add(candidate)
+
+
 class PresenceMap:
     """Sparse evidence and cached 5x5-region scores, not probabilities."""
     def __init__(self):
@@ -29,6 +64,13 @@ class PresenceMap:
         self.claims = {}
         self._cache = None
         self._round = -1
+        self._spreads = {}
+        self._dirty_regions = set()
+        self._blocked = set()
+        self._geometry_changes = set()
+        self._reveal = None
+        self._revision = 0
+        self._targets = {}
 
     def record(self, key, position, round_number, strength, uncertainty=0, velocity=(0, 0), signature=None):
         item = Evidence(tuple(position), round_number, strength, uncertainty, tuple(velocity), signature)
@@ -43,6 +85,7 @@ class PresenceMap:
             oldest = min(self.evidence, key=lambda key: self.evidence[key].round)
             self.evidence.pop(oldest)
         self.known_enemy_presence = True
+        self._revision += 1
         self._cache = None
 
     def see(self, cells, enemies, round_number):
@@ -50,78 +93,105 @@ class PresenceMap:
         changed = False
         for cell in cells:
             point = tuple(cell.pos)
+            blocked = not cell.terrain.passable
+            if blocked != (point in self._blocked):
+                changed = True
+                self._geometry_changes.add((point[0] // REGION_SIZE, point[1] // REGION_SIZE))
+                if blocked:
+                    self._blocked.add(point)
+                else:
+                    self._blocked.discard(point)
             if point not in occupied and self.cleared.get(point) != round_number:
                 self.cleared[point] = round_number
+                self._dirty_regions.add((point[0] // REGION_SIZE, point[1] // REGION_SIZE))
                 changed = True
             elif point in occupied and point in self.cleared:
                 self.cleared.pop(point)
+                self._dirty_regions.add((point[0] // REGION_SIZE, point[1] // REGION_SIZE))
                 changed = True
         if changed:
             self._cache = None
 
     def scan(self, source_id, round_number, coverage, detected):
+        previous = self.radar_scans.get(source_id)
+        for point in coverage:
+            self._dirty_regions.add((point[0] // REGION_SIZE, point[1] // REGION_SIZE))
+        if previous:
+            for point in previous[1]:
+                self._dirty_regions.add((point[0] // REGION_SIZE, point[1] // REGION_SIZE))
         self.radar_scans[source_id] = (round_number, coverage, set(detected))
+        self._revision += 1
         self._cache = None
 
     def advance(self, round_number):
         self.evidence = {key: item for key, item in self.evidence.items() if round_number - item.round <= MAX_AGE}
+        for _, coverage, _ in self.radar_scans.values():
+            self._dirty_regions.update((x // REGION_SIZE, y // REGION_SIZE) for x, y in coverage)
         self.radar_scans.clear()
+        self._spreads = {key: spread for key, spread in self._spreads.items() if key in self.evidence}
+        self._targets = {squad: target for squad, target in self._targets.items() if squad.mechList}
         self.claims.clear()
         self._cache = None
 
     def scores(self, match, team):
-        if self._cache is not None and self._round == match.matchRound:
+        if (self._cache is not None and self._round == match.matchRound
+                and self._reveal == team.mapVisibility.show_all_terrain):
             return self._cache
+        # A map reveal changes assumed barriers. Other terrain observations
+        # invalidate only spreads intersecting changed regions.
+        reveal = team.mapVisibility.show_all_terrain
+        if self._reveal != reveal:
+            self._spreads.clear()
+            self._reveal = reveal
+        recent = ({(x // REGION_SIZE, y // REGION_SIZE) for (x, y), turn in self.cleared.items()
+                   if 0 <= match.matchRound - turn <= 3} if self._round != match.matchRound else set())
+        dirty = self._dirty_regions | recent
         scores = {}
+        from .radar import entity_detection_threshold
         for key, item in self.evidence.items():
             age = match.matchRound - item.round
             if age < 0 or age > MAX_AGE:
                 continue
-            radius = item.uncertainty + age * TRAVEL_PER_ROUND
-            start = item.position
-            reached, queue = {start}, deque([(start, 0)])
-            while queue:
-                point, distance = queue.popleft()
-                if distance >= radius:
-                    continue
-                for dx, dy in ((-1,-1), (0,-1), (1,-1), (-1,0), (1,0), (-1,1), (0,1), (1,1)):
-                    candidate = (point[0] + dx, point[1] + dy)
-                    if candidate in reached or not (0 < candidate[0] < match.mapWidth - 1 and 0 < candidate[1] < match.mapHeight - 1):
-                        continue
-                    if candidate in team.exploredTiles or team.mapVisibility.show_all_terrain:
-                        terrain = match.map[candidate[1]][candidate[0]].terrain
-                        # Water remains possible: the unknown unit may float.
-                        if not terrain.passable:
-                            continue
-                    reached.add(candidate)
-                    queue.append((candidate, distance + 1))
-            mass = {}
-            for point in reached:
-                weight = 1.0
-                if item.velocity != (0, 0):
-                    dot = sum((point[i] - start[i]) * item.velocity[i] for i in (0, 1))
-                    weight *= 1.5 if dot > 0 else .75 if dot < 0 else 1
-                region = (point[0] // REGION_SIZE, point[1] // REGION_SIZE)
-                # Normalize before clearing so observing empty ground removes
-                # suspicion instead of shifting it into other regions.
-                mass[point] = (region, weight)
-            total = sum(weight for _, weight in mass.values()) or 1
-            for point, (region, weight) in mass.items():
-                since_clear = match.matchRound - self.cleared.get(point, -100)
-                weight *= min(1, max(0, since_clear) / 3)
-                if item.signature is not None and age > 0:
-                    from .radar import entity_detection_threshold
-                    for observed_round, coverage, detected in self.radar_scans.values():
-                        if observed_round == match.matchRound and key not in detected and coverage.get(point, 0) >= entity_detection_threshold(item.signature):
-                            weight *= .15
-                            break
-                scores[region] = scores.get(region, 0) + item.strength * (.82 ** age) * weight / total
+            spread = self._spreads.get(key)
+            if (spread is None or spread.item != item
+                    or self._geometry_changes.intersection(spread.bins)):
+                spread = self._spreads[key] = _Spread(item)
+            spread.expand(item.uncertainty + age * TRAVEL_PER_ROUND, match, team)
+            affected = spread.changed | dirty.intersection(spread.bins)
+            for region in affected:
+                raw = 0
+                for point, weight in spread.bins[region].items():
+                    since_clear = match.matchRound - self.cleared.get(point, -100)
+                    weight *= min(1, max(0, since_clear) / 3)
+                    if item.signature is not None and age > 0:
+                        for turn, coverage, detected in self.radar_scans.values():
+                            if turn == match.matchRound and key not in detected and coverage.get(point, 0) >= entity_detection_threshold(item.signature):
+                                weight *= .15
+                                break
+                    raw += weight
+                spread.raw[region] = raw
+            spread.changed.clear()
+            factor = item.strength * (.82 ** age) / spread.total
+            for region, raw in spread.raw.items():
+                scores[region] = scores.get(region, 0) + factor * raw
+        self._dirty_regions.clear()
+        self._geometry_changes.clear()
         self._cache, self._round = scores, match.matchRound
         return scores
 
     def search_target(self, match, squad):
         """Choose an unclaimed suspicious region, charging for travel distance."""
         team, leader = squad.team, squad.squadLead
+        previous = self._targets.get(squad)
+        if previous:
+            point, selected_round, revision = previous
+            region = (point[0] // REGION_SIZE, point[1] // REGION_SIZE)
+            usable = (self.cleared.get(point, -1) < selected_round and math.dist(leader.pos, point) > 2
+                      and not any(owner is not squad and claim == region for owner, claim in self.claims.items()))
+            if (usable and revision == self._revision and not self._geometry_changes
+                    and self._reveal == team.mapVisibility.show_all_terrain):
+                self.claims[squad] = region
+                return point
         candidates = []
         for region, heat in self.scores(match, team).items():
             if heat < .05 or any(owner is not squad and claimed == region for owner, claimed in self.claims.items()):
@@ -143,6 +213,13 @@ class PresenceMap:
             candidates.append((score, region, point))
         if not candidates:
             return None
-        _, region, point = max(candidates)
+        best_score, region, point = max(candidates)
+        if previous and usable:
+            old_point = previous[0]
+            old_region = (old_point[0] // REGION_SIZE, old_point[1] // REGION_SIZE)
+            old = next((candidate for candidate in candidates if candidate[1] == old_region), None)
+            if old and best_score < old[0] * 1.5:
+                region, point = old_region, old_point
         self.claims[squad] = region
+        self._targets[squad] = (point, match.matchRound, self._revision)
         return point
