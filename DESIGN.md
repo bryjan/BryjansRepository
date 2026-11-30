@@ -341,11 +341,10 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Better, less eccentric combat platforms must be procured through leasing or battlefield capture.
 - Leadership details, procurement, doctrine, training, support, economy and exact mech catalog remain open.
 
-### Reinhard's Privateers — Blunderbuss (Class 2)
-- Starting Class 2 mech concept built around an oversized scatter cannon, particularly effective against multiple Class 2 or smaller targets.
-- Lacks passive radar detectors.
-- Silent Running is a toggleable operating mode: movement is silent, maximum AP is reduced, radar signature is halved, and energy generation increases by 1.
-- Exact AP reduction, weapon spread, damage, ammunition, armor, mobility, toggle costs and timing remain open.
+### Reinhard's Privateers — provisional mech concepts
+- Candidate Class 2 concept: oversized cone-firing scatter cannon effective against multiple Class 2 or smaller targets; lacks passive radar detectors.
+- Candidate Silent Running mode: toggleable silent movement, reduced maximum AP, half radar signature and +1 energy generation.
+- These are provisional concepts, not committed mech designs or starting loadouts. Names, exact designs and numerical details are deferred until catalog development.
 
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
