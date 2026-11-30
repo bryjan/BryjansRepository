@@ -339,6 +339,7 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Intended to be the least serious faction in terms of mech design.
 - Starts with access to one understated, general-purpose Class 3 mech.
 - Better, less eccentric combat platforms must be procured through leasing or battlefield capture.
+- Pilots are more willing to continue fighting in severely damaged mechs rather than eject only in close engagements against similarly compromised enemies; otherwise normal survival considerations apply. Decisions use available battlefield assessments rather than hidden enemy state.
 - Battlefield recovery and salvage, field engineering, and demolition are defining faction strengths. Exact recovery bonuses, engineering capabilities, demolition mechanics and associated research and training remain open.
 - Leadership details, procurement, doctrine, training, support, economy and exact mech catalog remain open.
 
