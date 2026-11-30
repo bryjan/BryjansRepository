@@ -368,13 +368,13 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Callable swarm of fast remotely operated Class 1 quadrupeds resembling powder kegs, capable of self-destruction.
 - Exact support unlocks, smoke and swarm availability, damage, control mechanics and deployment limits remain open.
 
-## Faction 4 — Covert paramilitary (name pending)
+## Faction 4 — Stability Defense Inc. (SDI)
 - Third and final playable starting faction for the initial scope.
 - Paramilitary secretly established by local TMC to develop electronic warfare (EWAR) technology while preserving plausible deniability if investigated by the greater TMC outside the solar system.
 - Greater TMC forbids EWAR technology, including within its own forces.
 - Secretly works for local TMC.
 - Generally scrappy and technologically underdeveloped except for exceptionally strong EWAR.
-- Name, leadership, mech class specialization, procurement, training, support, economy and endgame options remain open.
+- Leadership, mech class specialization, procurement, training, support, economy and endgame options remain open.
 
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
