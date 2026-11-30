@@ -158,6 +158,14 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Hostile relationships primarily cost access to faction support and associated unlock opportunities, and may result in fighting that faction during the endgame.
 - Exact reputation changes, consecutive-contract modifiers (if any), recovery rules, hostility thresholds and endgame relationship effects remain open.
 
+## Confirmed campaign difficulty and failure
+- Reputation earned by completing a mission type unlocks harder and more lucrative contracts of that type.
+- Reputation in one mission type does not increase difficulty in unrelated mission types.
+- No campaign completion deadline or time-driven difficulty escalation; recurring corporate expenses still apply.
+- Outright campaign failure should be relatively difficult to reach; ordinary mission losses should generally be recoverable setbacks.
+- Campaign failure occurs through failing the endgame or exhausting mechs/pilots and money such that recovery is no longer viable.
+- Exact reputation thresholds, difficulty distributions, financial recovery options and endgame failure conditions remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
