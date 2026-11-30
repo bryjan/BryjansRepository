@@ -123,6 +123,14 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Preserve modular part compatibility, reusable design factories and class-based campaign inventory; avoid hard-coding tactical behavior to preset design identities where practical.
 - Preset deployment remains the baseline; exact customization interface, intermediate customization features, unlock requirements and equipment accounting remain undecided.
 
+## Confirmed mech class balance
+- A typical mech should be capable of handling approximately three typical mechs one size class below it.
+- A larger mech should be more cost-efficient than three mechs of the immediately smaller class, while requiring only one pilot and one deployment slot.
+- Larger classes are intentionally powerful progression rewards, not merely sidegrades.
+- Specialized smaller mechs can punch above their class under favorable tactical conditions, such as a Lancer closing to melee range.
+- Preserve meaningful situational counters rather than requiring equal effectiveness across classes.
+- Exact cost metrics, combat benchmarks, matchup conditions and numerical balance remain open; the three-to-one relationship is a design target, not a guaranteed outcome.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
