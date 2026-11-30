@@ -348,6 +348,11 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Candidate Silent Running mode: toggleable silent movement, reduced maximum AP, half radar signature and +1 energy generation.
 - These are provisional concepts, not committed mech designs or starting loadouts. Names, exact designs and numerical details are deferred until catalog development.
 
+### Reinhard's Privateers — Field engineering
+- Battlefield repairs can fully restore damaged or completely disabled components.
+- Repair capacity is finite; indefinite repairs are not possible.
+- Exact repair allocation, costs, delivery methods, training effects and campaign repair benefits remain open.
+
 ### Reinhard's Privateers — Off-map support and intelligence
 - Weak intelligence gathering is a faction weakness, making effective placement of wide-area bombardment difficult.
 - One-time heavy bombardment with wide area of effect, potential fires and residual pockets of smoke.
