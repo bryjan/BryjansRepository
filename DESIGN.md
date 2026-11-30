@@ -144,6 +144,12 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Exact damage thresholds, target identification, extraction requirements, support scoring, allied AI coordination and victory/failure conditions remain open.
 - Previously proposed mission types beyond existing implemented scenarios remain candidates pending confirmation.
 
+## Confirmed contract reward structure
+- Contract success criteria and reward structures depend on the individual contract.
+- Rewards may scale with the degree of success rather than being exclusively binary.
+- Fixed rewards and binary success conditions remain valid where appropriate.
+- Exact scoring metrics, payment thresholds, partial success rules and bonus formulas remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
