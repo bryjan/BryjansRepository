@@ -259,6 +259,14 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Develop faction identities individually.
 - Exact faction identities, political relationships and playable faction selection remain open.
 
+## Faction 1 — The Magnate Confederacy (TMC)
+- Interstellar corporate confederacy founded and funded by the galaxy's largest corporations to keep interstellar communication safe, stable and profitable.
+- Its mandate includes enforcing standards, policing, maintaining interstellar contact and shipping, and mediating corporate conflicts that threaten stability.
+- In the game's solar system, TMC has deteriorated into an aristocracy.
+- Local TMC recently repelled a large-scale invasion.
+- Retooling for large-scale combat operations (LSCO) and growing incompetence have contributed to local systemic instability.
+- Playability, military doctrine, technology, political structure details, invasion origin and relationships with other factions remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
