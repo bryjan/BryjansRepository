@@ -291,6 +291,13 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Electronic warfare (EWAR) is a secondary capability, not a major faction strength.
 - Exact acquisition rules, recovery thresholds, mech catalog, ejection thresholds, SERE effects, training catalog, research projects and support limits remain open.
 
+### Knights Fortuna off-map support
+- Covert reinforcements are the faction's defining support ability. Upgrades increase reinforcement quantity and eligible mech class, capped at Class 3. Existing battlefield capacity and selectable arrival rules apply.
+- Drone-delivered resupply drops provide ammunition and light repairs.
+- Limited map-wide EWAR affects all entities, including friendly forces; most faction EWAR capabilities are mounted on mechs.
+- A callable scout drone has limited energy and can be shot down.
+- Exact unlocks, charges, arrival restrictions, repair amounts, EWAR effects and drone statistics remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
