@@ -272,6 +272,16 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Highly specialized squads can leave TMC vulnerable in chaotic situations.
 - Exact mech catalog, doctrine parameters, contract preferences, political structure details, invasion origin and individual faction relationships remain open.
 
+## Faction 2 — Knights Fortuna
+- First playable faction and potential primary development focus; some of its mech designs already exist in the game.
+- Openly anti-corporate rebellious faction founded by former TMC special forces.
+- Specializes in smaller mech classes and intelligence.
+- Led by the romantic Lady Gawain, who fights for independence from TMC and all corporate overlords.
+- Lady Gawain personally pilots Lancer mechs; this is primarily lore, with a possible direct appearance as an endgame opponent.
+- Anti-corporate ideology puts Knights Fortuna at odds with nearly all other factions.
+- Knights Fortuna cannot lease external mech designs or purchase mechs from other factions.
+- Exact internal acquisition rules, recovered technology access, mech catalog, AI doctrine, recruitment profiles, research and support capabilities remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
