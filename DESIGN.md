@@ -131,6 +131,12 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Preserve meaningful situational counters rather than requiring equal effectiveness across classes.
 - Exact cost metrics, combat benchmarks, matchup conditions and numerical balance remain open; the three-to-one relationship is a design target, not a guaranteed outcome.
 
+## Confirmed tactical logistics
+- Weapons and abilities currently have limited charges; battlefield resupply should be supported where useful for the mission type.
+- Resupply may be provided by specialized logistics mechs or off-map support.
+- Off-map support and resupply availability may depend on campaign unlocks and mission type.
+- Exact replenishable resources, supply capacity, delivery rules, costs and unlock requirements remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
