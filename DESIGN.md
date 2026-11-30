@@ -167,13 +167,13 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Exact reputation thresholds, difficulty distributions, financial recovery options and endgame failure conditions remain open.
 
 ## Confirmed pilot recruitment and initiation
-- Different factions provide different baseline pilot profiles for recruitment.
+- All factions share the underlying baseline pilot recruitment system; faction-specific pilot differences come from available training and upgrades rather than distinct baseline profiles.
 - Recruitment presents a randomly generated list of prospective pilots.
 - Research unlocks more recruitment options, better pilots and more information about recruits.
 - New recruits almost always begin with an Uninitiated trait that imposes a debuff.
 - Uninitiated persists until the pilot survives their first combat or completes multiple successful missions.
 - Upon qualifying, Uninitiated is replaced by a random trait; a failed mission makes a negative replacement trait more likely.
-- Exact faction profiles, recruitment refresh timing, costs, information fields, debuff effects, qualifying combat definition, successful mission count and replacement trait probabilities remain open.
+- Exact training catalogs, recruitment refresh timing, costs, information fields, debuff effects, qualifying combat definition, successful mission count and replacement trait probabilities remain open.
 
 ## Confirmed pilot experience
 - Pilots use a universal experience pool for rank progression rather than separate discipline-specific experience pools.
@@ -185,7 +185,7 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 ## Confirmed pilot progression limits
 - Pilot progression is limited to encourage specialization.
 - Rank 6 is the highest pilot rank.
-- Provisionally, pilots may take two courses per rank-up; courses encompass skills and certifications.
+- Pilots have a maximum of ten skill and certification courses; two courses per rank-up remains the provisional allocation.
 - Pilots may have at most three personality traits, with no duplicate traits.
 - Exact course allowance is provisional; starting rank, course prerequisites, unused course allowances and trait replacement at capacity remain open.
 
@@ -286,10 +286,10 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - High-quality conventional combat mechs must primarily be obtained through enemy recovery.
 - Class 2 Knights Fortuna mechs often sacrifice survivability and are relatively inexpensive losses if unrecovered.
 - Knights Fortuna pilots and doctrine generally accept tactical risks but favor ejection when necessary.
-- Knights Fortuna offers SERE (Survival, Evasion, Resistance and Escape) training from the lowest pilot ranks, improving the odds of pilots returning.
+- Knights Fortuna offers optional basic SERE (Survival, Evasion, Resistance and Escape) training to all recruits from the lowest pilot ranks, improving the odds of pilots returning and consuming one of the ten maximum skill/certification slots.
 - Intelligence is a defining strength in both campaign and tactical gameplay: better starting contract intelligence, earlier advanced Intel research, specialized reconnaissance mechs and sensors, off-map reconnaissance support, and improved battlefield assessment through pilot training.
 - Electronic warfare (EWAR) is a secondary capability, not a major faction strength.
-- Exact acquisition rules, recovery thresholds, mech catalog, ejection thresholds, SERE effects, recruitment profiles, research projects and support limits remain open.
+- Exact acquisition rules, recovery thresholds, mech catalog, ejection thresholds, SERE effects, training catalog, research projects and support limits remain open.
 
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
