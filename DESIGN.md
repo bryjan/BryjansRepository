@@ -175,6 +175,13 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Upon qualifying, Uninitiated is replaced by a random trait; a failed mission makes a negative replacement trait more likely.
 - Exact faction profiles, recruitment refresh timing, costs, information fields, debuff effects, qualifying combat definition, successful mission count and replacement trait probabilities remain open.
 
+## Confirmed pilot experience
+- Pilots use a universal experience pool for rank progression rather than separate discipline-specific experience pools.
+- Mission participation provides baseline experience, with a modifier based on mission success.
+- Pilots who receive damage during a mission earn an additional experience bonus.
+- Faster progression for combat pilots is acceptable given their greater exposure to risk.
+- Exact experience amounts, success modifiers, damage bonus formulas and rank thresholds remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
