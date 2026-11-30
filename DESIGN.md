@@ -292,6 +292,14 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Electronic warfare (EWAR) is a secondary capability, not a major faction strength.
 - Exact acquisition rules, recovery thresholds, mech catalog, ejection thresholds, SERE effects, training catalog, research projects and support limits remain open.
 
+### Knights Fortuna starting scenario and progression
+- Starts without Class 3 mechs; an early Class 3 unlock is available but is not a substantial combat upgrade.
+- All faction Class 2 unlocks are top-of-the-line designs.
+- Higher-class internal designs are improvised, retooled civilian mechs, potentially with unique capabilities.
+- Building a competent pilot pool and supporting upgrades is generally a better early investment, but research priorities remain the player's choice.
+- Covert reinforcement capability is unlocked early in a minimal initial state.
+- Exact starting roster, credits, research costs and initial reinforcement capacity remain open.
+
 ### Knights Fortuna off-map support
 - When calling covert reinforcements, the player selects available reserve pilots and mechs from a restricted reinforcement design catalog; upgrades expand eligible designs. Normal deployment eligibility does not automatically confer reinforcement eligibility.
 - Covert reinforcements are the faction's defining support ability. Upgrades increase reinforcement quantity and eligible mech class, capped at Class 3. Existing battlefield capacity and selectable arrival rules apply.
