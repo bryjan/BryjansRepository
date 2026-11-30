@@ -86,7 +86,9 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Tactical reinforcements are permitted, subject to the overall 40-mech battle cap.
 - The 40-mech cap counts simultaneously active mechs, not cumulative participants. Destroyed mechs free active capacity for reinforcements.
 - Destroyed mechs should impose minimal ongoing simulation cost; retain necessary wreck and after-action data without active-unit processing.
-- Reinforcement sources, arrival rules, interaction with initial deployment capacity and per-side reinforcement allocation remain open.
+- Player access to tactical reinforcements must be unlocked.
+- Reinforcement sources include corporate reserve mechs and pilots, allied faction assistance, and enemy reinforcements. Enemy reinforcements must be consistent with disclosed contract intelligence.
+- Exact unlock requirements, arrival rules, interaction with initial deployment capacity and per-side reinforcement allocation remain open.
 - This is a deployment limit, not a confirmed limit on corporate inventory or pilot roster size.
 
 ## Confirmed battlefield recovery
