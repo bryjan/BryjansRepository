@@ -317,6 +317,12 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Knights Fortuna covert reinforcements arrive on their own turn and may act that same turn.
 - Exact turn timing, ordinary reinforcement delays, announcement visibility to opposing teams and edge placement restrictions remain open.
 
+## Contract specialization
+- Starting faction specialization does not bias mission-type offer frequency.
+- Mission-type offer frequency develops through the player's contract choices and resulting mission-type reputation.
+- Players may deliberately pursue mission types outside their faction's natural military strengths, including combat-focused Knights Fortuna campaigns.
+- Existing faction relationship rules remain applicable to contract issuers.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
