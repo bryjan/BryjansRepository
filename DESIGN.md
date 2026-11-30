@@ -248,6 +248,12 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Players can choose tactical reinforcement arrival locations.
 - Exact spawn generation, eligible reinforcement arrival locations and placement restrictions remain open.
 
+## Confirmed off-map support
+- Off-map support capabilities vary substantially by faction.
+- Off-map support is very limited, and most capabilities must be unlocked.
+- Do not assume a universal support catalog or equivalent capabilities across factions.
+- Exact support types, unlock requirements, usage limits, costs and mission availability remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
