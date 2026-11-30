@@ -323,6 +323,11 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Players may deliberately pursue mission types outside their faction's natural military strengths, including combat-focused Knights Fortuna campaigns.
 - Existing faction relationship rules remain applicable to contract issuers.
 
+### Knights Fortuna economy and endgame
+- Knights Fortuna follows standard economic rules without inherent economic modifiers.
+- Cheaper pilot recruitment and training are potential balancing adjustments only if playtesting demonstrates a need due to the faction's larger pilot pool requirements.
+- Knights Fortuna may only choose the rebellion endgame path; the pro-TMC path is unavailable.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
