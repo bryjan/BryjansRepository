@@ -150,6 +150,14 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Fixed rewards and binary success conditions remain valid where appropriate.
 - Exact scoring metrics, payment thresholds, partial success rules and bonus formulas remain open.
 
+## Confirmed faction relationships
+- Factions have predetermined mission types against particular other factions; these patterns generally remain fixed.
+- Taking contracts improves relations with the issuing faction and reduces relations with the opposing faction.
+- Early campaign play should allow the player to balance friendly and hostile relationships.
+- Consecutive missions against a particular faction progressively worsen its relationship with the corporation and reduce its contract offerings.
+- Hostile relationships primarily cost access to faction support and associated unlock opportunities, and may result in fighting that faction during the endgame.
+- Exact reputation changes, consecutive-contract modifiers (if any), recovery rules, hostility thresholds and endgame relationship effects remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
