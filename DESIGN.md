@@ -242,6 +242,12 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Players may designate squads as AI-controlled or manually controlled before deployment.
 - At least one squad must start under player control, consistent with the existing tactical manual-control requirement.
 
+## Confirmed deployment placement
+- Fixed initial deployment is the norm to keep setup simple.
+- Initial spawn locations depend on mission type.
+- Players can choose tactical reinforcement arrival locations.
+- Exact spawn generation, eligible reinforcement arrival locations and placement restrictions remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
