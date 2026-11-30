@@ -284,7 +284,10 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Its faction mech research primarily focuses on rearming noncombat mech platforms.
 - Internally developed larger mechs should generally be inferior conventional combat platforms or highly specialized designs, potentially with unique abilities such as covert underwater traversal.
 - High-quality conventional combat mechs must primarily be obtained through enemy recovery.
-- Exact acquisition rules, recovery thresholds, mech catalog, AI doctrine, recruitment profiles, research and support capabilities remain open.
+- Class 2 Knights Fortuna mechs often sacrifice survivability and are relatively inexpensive losses if unrecovered.
+- Knights Fortuna pilots and doctrine generally accept tactical risks but favor ejection when necessary.
+- Knights Fortuna offers SERE (Survival, Evasion, Resistance and Escape) training from the lowest pilot ranks, improving the odds of pilots returning.
+- Exact acquisition rules, recovery thresholds, mech catalog, ejection thresholds, SERE effects, recruitment profiles, research and support capabilities remain open.
 
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
