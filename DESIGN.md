@@ -137,6 +137,13 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Off-map support and resupply availability may depend on campaign unlocks and mission type.
 - Exact replenishable resources, supply capacity, delivery rules, costs and unlock requirements remain open.
 
+## Confirmed additional mission types
+- Diversion: create a diversion by inflicting damage on enemy forces.
+- Destroy Target: locate and destroy a particular strategic enemy mech.
+- Fire Support: support an allied AI team fighting an opposing AI team by providing artillery support while protecting the player's own forces.
+- Exact damage thresholds, target identification, extraction requirements, support scoring, allied AI coordination and victory/failure conditions remain open.
+- Previously proposed mission types beyond existing implemented scenarios remain candidates pending confirmation.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
