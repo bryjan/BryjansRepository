@@ -339,7 +339,7 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Intended to be the least serious faction in terms of mech design.
 - Starts with access to one understated, general-purpose Class 3 mech.
 - Better, less eccentric combat platforms must be procured through leasing or battlefield capture.
-- Battlefield recovery and salvage are a defining faction strength; specific bonuses remain open. A second faction strength remains to be established.
+- Battlefield recovery and salvage, field engineering, and demolition are defining faction strengths. Exact recovery bonuses, engineering capabilities, demolition mechanics and associated research and training remain open.
 - Leadership details, procurement, doctrine, training, support, economy and exact mech catalog remain open.
 
 ### Reinhard's Privateers — provisional mech concepts
