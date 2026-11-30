@@ -166,6 +166,15 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Campaign failure occurs through failing the endgame or exhausting mechs/pilots and money such that recovery is no longer viable.
 - Exact reputation thresholds, difficulty distributions, financial recovery options and endgame failure conditions remain open.
 
+## Confirmed pilot recruitment and initiation
+- Different factions provide different baseline pilot profiles for recruitment.
+- Recruitment presents a randomly generated list of prospective pilots.
+- Research unlocks more recruitment options, better pilots and more information about recruits.
+- New recruits almost always begin with an Uninitiated trait that imposes a debuff.
+- Uninitiated persists until the pilot survives their first combat or completes multiple successful missions.
+- Upon qualifying, Uninitiated is replaced by a random trait; a failed mission makes a negative replacement trait more likely.
+- Exact faction profiles, recruitment refresh timing, costs, information fields, debuff effects, qualifying combat definition, successful mission count and replacement trait probabilities remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
