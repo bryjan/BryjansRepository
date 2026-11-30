@@ -1,0 +1,155 @@
+# ASCII Mech Game — Design
+
+Status: living document reconstructed from the repository at 74acacd (2026-11-29). Existing behavior is distinguished from proposed principles. Earlier conversation-only decisions are not recovered.
+
+## Vision
+A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete information, squad coordination and combined arms. Python 3.10+. See README.md for controls and setup.
+
+## Confirmed campaign vision
+- Campaign means the replayable mercenary mode throughout this project unless explicitly qualified.
+- A more narrative-driven campaign is a distant possibility, outside current development scope.
+- At campaign start the player chooses a faction, providing a unique starting scenario, campaign effects and unlocks.
+- Exact faction identities, effects, unlock conditions and ongoing faction relationships remain undecided.
+- The main game combines tactical map decisions with broader decisions in a persistent campaign mode.
+- Mech and pilot losses can be permanent; tactical decisions must weigh those losses against mission objectives.
+- Campaign mode includes research and contract decisions.
+- Narrative is lightweight, delivered through descriptions and guides rather than requiring a heavily scripted story.
+- Exact research mechanics, contract structure, recovery rules, economy and campaign progression remain open.
+
+## Confirmed campaign economy
+- The player operates a mercenary corporation.
+- Campaign progression is contract-based and turn-based.
+- Contracts are randomly rolled and may be skipped.
+- Recurring pilot salary expenses depend on the number of pilots.
+- Recurring mech upkeep depends on the number and classes of available mechs.
+- Each campaign turn begins with salary and upkeep payments, followed by review of randomly generated contracts and management of research, roster and equipment.
+- Accept a contract or skip the turn. If deployed, resolve the tactical battle and process rewards, damage and permanent losses before advancing.
+- Skipping advances the campaign turn, allowing research and repairs to progress while recurring expenses remain payable. Contract rerolls are not free.
+- Exact rates, research and repair durations, contract generation and financial failure rules remain open.
+
+## Confirmed contract reputation and intelligence
+- The mercenary corporation has separate reputation values for each mission type and each other contract-issuing faction.
+- Better contract intelligence must be unlocked.
+- Contract intelligence must be truthful: uncertainty is represented by wider ranges of possible conditions, not incorrect information.
+- Improved intelligence narrows uncertainty while remaining consistent with actual contract conditions.
+- Contract availability is gated by both reputation for the relevant mission type and reputation with the issuing faction.
+- Exact reputation thresholds, intelligence unlock mechanisms, intelligence fields, difficulty scaling and numerical ranges remain undecided.
+
+## Confirmed research and technology access
+- Research combines internal faction-specific research and external acquisition of technology/access.
+- The corporation researches the unique research tree of its starting faction.
+- External unlocks can be earned by retrieving a required quantity of a particular mech frame.
+- Good reputation with another faction can grant temporary access to mechs.
+- Distinguish earned unlocks from reputation-dependent temporary access.
+- Research costs, prerequisites, durations, recovery thresholds, access thresholds and consequences of losing access (including treatment of already-owned equipment) remain undecided.
+
+## Confirmed mech inventory and acquisition
+- Campaign mech inventory tracks quantities by size class, not individually persistent mech designs.
+- Specific mech types are selected at deployment from available design unlocks and class inventory.
+- Class 2 mechs can be purchased directly.
+- Class 3 mechs can be purchased when a friendly faction has the necessary capability.
+- Faction unlocks can enable internal construction of larger mechs; functionally, construction uses the same acquisition abstraction as purchasing.
+- Avoid individual mech inventory micromanagement to suit the ASCII interface.
+- Surviving mechs return to their class inventory pool; damaged mechs require repairs before becoming available for deployment.
+- Track operational and under-repair quantities by class rather than persistent individual component damage between missions.
+- Destroyed and unrecovered mechs are permanently deducted from inventory.
+- Repairs cost both credits and campaign turns, proportional to damage sustained. Downtime allows repairs to progress.
+- Exact repair formulas, scheduling, deployment configuration details, costs and access restrictions remain open.
+
+## Confirmed pilot persistence and progression
+- Pilots are individually persistent characters with identity, experience, skills, certifications, health, salary and combat history.
+- Deployment is pilot-first: select a pilot, then choose from mech designs that the pilot is qualified to operate, the corporation has access to, and the operational class inventory can supply.
+- Pilots begin with personality traits and may acquire additional traits during after-action resolution.
+- Acquired traits are semi-random and influenced by events experienced by that pilot during battle.
+- On ranking up, the player selects and pays for skills and certifications; these may also affect recurring pilot salary.
+- Permanent pilot loss removes accumulated individual progression.
+- Exact rank thresholds, trait effects and probabilities, skill trees, certification prerequisites, training costs, salary modifiers and health/recovery rules remain open.
+
+## Confirmed personality and leadership
+- Pilot personality traits influence autonomous tactical decisions as well as mechanical performance where appropriate.
+- Many traits should combine benefits and drawbacks; purely beneficial or detrimental traits are acceptable, particularly earned traits.
+- Squad leader skills improve combat assessment by reducing the natural variance in the existing assessment system, without granting hidden information.
+- Leadership also shifts the collective personality and behavior of the squad, influencing individual pilots' tendencies. A capable leader can encourage a cautious pilot to push further.
+- Individual personality remains relevant under leadership influence.
+- Exact trait definitions, assessment variance formulas, leadership influence strength and interaction with orders remain open.
+
+## Confirmed command hierarchy
+- The player acts as their own team commander; there is no separate persistent player commander character, stats or progression.
+- AI team-level decisions are governed by faction AI decision-making rather than an individually identifiable or tracked commander entity.
+- Individual pilot and squad leader personality and progression remain relevant at their respective tactical levels.
+- Specific faction doctrine parameters and their interaction with team planning remain open.
+
+## Confirmed battle scale
+- Intended maximum battle size is 20 mechs per side (40 total).
+- Use a flat deployment count limit, starting at six mechs for the player and upgradeable toward 20.
+- Deployment capacity upgrades occur during campaign progression, not during tactical battles.
+- Tactical reinforcements are permitted, subject to the overall 40-mech battle cap.
+- The 40-mech cap counts simultaneously active mechs, not cumulative participants. Destroyed mechs free active capacity for reinforcements.
+- Destroyed mechs should impose minimal ongoing simulation cost; retain necessary wreck and after-action data without active-unit processing.
+- Reinforcement sources, arrival rules, interaction with initial deployment capacity and per-side reinforcement allocation remain open.
+- This is a deployment limit, not a confirmed limit on corporate inventory or pilot roster size.
+
+## Confirmed battlefield recovery
+- Recovery occurs both during tactical battles and in after-action resolution.
+- The player controls the battlefield at match end when all enemy forces have withdrawn or been destroyed.
+- With battlefield control, automatically recover all abandoned mechs and surviving ejected pilots.
+- Recovery yields depend on the condition of recovered mechs and pilots; recovery does not guarantee an operational mech.
+- Without battlefield control, mechs must be physically retrieved during the mission to be recovered.
+- Without battlefield control, ejected pilots have mission-type-dependent probabilities of dying, returning or becoming lost.
+- Recovered mechs in good condition can contribute to both technology unlock progress and class inventory, with a study period required.
+- Recovered mechs in poor condition contribute only to technology unlock progress, not usable class inventory.
+- No mutually exclusive choice between research and inventory recovery is required.
+- Exact condition thresholds, study duration, repair interaction, retrieval mechanics, pilot outcome probabilities and the long-term status of lost pilots remain open.
+
+## Confirmed endgame and narrative transition
+- The mercenary campaign endgame is triggered by achieving one of the final research unlocks.
+- The player chooses either to rebel against the solar system's main government or to eliminate all factions opposing that government.
+- The chosen path presents a series of difficult missions.
+- This endgame transition is also the intended starting point of the future, more narrative-driven campaign; that expanded narrative campaign remains outside current development scope.
+- Exact research triggers, mission sequences, faction identities, victory conditions and post-endgame play remain open.
+
+## Confirmed setting and technology
+- The game takes place in a fictional solar system, not our own.
+- The setting strikes a middle ground between grounded and speculative science fiction.
+- Logistics and resource constraints remain meaningful despite advanced technology.
+- Energy beam weapons and comparable speculative technologies fit the setting.
+- System geography, faction identities, technological limits and specific logistical abstractions remain open.
+
+## Current gameplay
+- Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
+- Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
+- Procedural terrain includes roads, bridges, tunnels, rivers, mountains, forests, settlements and bases. Coordinates are [x,y]; map storage is [y][x].
+- Visual and radar contacts, passive radar, sounds and unknown-source damage inform shared intelligence. Explored terrain is distinct from current observation.
+- Direct fire and delayed artillery support multiple payloads. Flight times use match rounds, not squad handoffs. Smoke, fire, chaff and scouting flares affect the battlefield.
+- Formation movement uses a 10-tile leader range, five-tile nearest-teammate limit and three-tile off-road minimum spacing; road columns relax minimum spacing. Waiting is free but does not advance rounds.
+- AI patrols, ambushes, attacks, retreats, reinforcement and artillery support coexist with standing orders. One reinforcement helper is requested for unfavorable or roughly equal engagements (90% force threshold); unrenewed requests expire after two rounds.
+- Presence estimates use 5x5 regions, observation snapshots, three movement steps per round, 12-round evidence lifetime, 64 evidence records per team and 0.82 per-round strength decay. Scores are suspicion, not probabilities. Normal patrols search distinct suspected regions when the team is out of combat.
+- Raid Military Base is a key integration scenario: randomized map of at least 100x100, two attacker squads and three defender squads, fixed guard and road patrols. The briefed base footprint is known. Occupy it through the enemy response, then extract survivors or eliminate opposition. Eliminating defenders before the hold completes fails the raid objective. Visual detection within 20 tiles of the base triggers persistent defender recall; radar alone does not.
+- Battles resolve when a team has no active mechs. After-action reporting includes damage, losses and objectives.
+
+## Architecture
+- main.py / mechgame/runner.py: entry point, scenario setup and command loop.
+- match.py: match state, round progression and resolution.
+- entities.py / mechs.py / catalog.py: live entities, equipment and reusable content factories.
+- teams.py / ai.py: team and squad state, planning, movement and combat.
+- coordination.py / recon.py / presence.py / reinforcements.py / fire_support.py / ambush.py: specialized tactical systems.
+- world.py / terrain.py / stamps.py / patrols.py / formation.py / travel.py: terrain, routes and movement.
+- radar.py / artillery.py / effects.py: sensing, indirect fire and terrain effects.
+- raid.py / missions.py / objectives.py: mission setup, objectives and support requests.
+- commands/ / ui/: command handling and terminal presentation.
+- tests/: regression tests; scripts.benchmark_maps: map profiling.
+
+## Proposed design guardrails (subject to user confirmation)
+- AI decisions should use observed or legitimately shared information, not hidden live enemy state.
+- Debug overlays should not change simulation decisions or intelligence.
+- Preserve player control, distinct mech roles, meaningful terrain and resource constraints.
+- Keep order precedence explicit; emergency behavior and mission-specific rules should be tested against standing and player orders.
+- Prefer specialized modules and reusable catalog factories over scenario-specific duplication.
+- Use deterministic seeded tests for simulation changes; profile before expanding map sizes.
+- Record new confirmed design decisions here and actionable work in TODO.md.
+
+## Future scope, not yet specified
+Campaign implementation, persistence, pilot progression, faction doctrine, recovery/capture and broader mission types are unfinished. Detailed rules and priorities require user confirmation; do not infer them from this document.
+
+## Verification
+Run `python -m unittest discover -s tests` and, for scaling changes, `python -m scripts.benchmark_maps --sizes 100 200 300`. This document is based on static inspection, not a fresh test run.
