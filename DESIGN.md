@@ -328,6 +328,15 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Cheaper pilot recruitment and training are potential balancing adjustments only if playtesting demonstrates a need due to the faction's larger pilot pool requirements.
 - Knights Fortuna may only choose the rebellion endgame path; the pro-TMC path is unavailable.
 
+## Faction 3 — Pirate faction (name pending)
+- Second playable faction.
+- Pirate organization that grew during the greater system-wide war.
+- Previously performed favors for TMC and now seeks legitimacy.
+- Both endgame paths are available: officially support TMC or overthrow it, at the player's choice.
+- Features unique mech designs with an aggressive, reckless design philosophy.
+- Intended to be the least serious faction in terms of mech design.
+- Name, leadership, procurement, doctrine, training, support, economy and exact mech catalog remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
