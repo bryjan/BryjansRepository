@@ -256,7 +256,7 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Exact support types, unlock requirements, usage limits, costs and mission availability remain open.
 
 ## Confirmed faction scope
-- The setting contains at most eight factions, with four available as player starting factions.
+- The setting contains at most eight factions; three playable starting factions are planned for the initial scope, with a fourth deferred.
 - Develop faction identities individually.
 - Exact faction identities, political relationships and playable faction selection remain open.
 
@@ -367,6 +367,14 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Similar wide-area smoke-only bombardment.
 - Callable swarm of fast remotely operated Class 1 quadrupeds resembling powder kegs, capable of self-destruction.
 - Exact support unlocks, smoke and swarm availability, damage, control mechanics and deployment limits remain open.
+
+## Faction 4 — Covert paramilitary (name pending)
+- Third and final playable starting faction for the initial scope.
+- Paramilitary secretly established by local TMC to develop electronic warfare (EWAR) technology while preserving plausible deniability if investigated by the greater TMC outside the solar system.
+- Greater TMC forbids EWAR technology, including within its own forces.
+- Secretly works for local TMC.
+- Generally scrappy and technologically underdeveloped except for exceptionally strong EWAR.
+- Name, leadership, mech class specialization, procurement, training, support, economy and endgame options remain open.
 
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
