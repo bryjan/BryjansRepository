@@ -211,6 +211,11 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Some research projects require deploying a prototype mech, after which the player chooses one of two possible variants.
 - Exact branch contents, costs, durations, prototype testing requirements, consequences of prototype loss and permanence of variant choices remain open.
 
+## Confirmed research exclusivity
+- Mutually exclusive research choices are rare; most research is non-exclusive.
+- Exclusive choices primarily occur through prototype mech variant selection, with occasional exceptions possible elsewhere.
+- Exact exclusive projects and variant choices remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
