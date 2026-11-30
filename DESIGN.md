@@ -236,6 +236,12 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Track elapsed time separately for each lost pilot.
 - Exact turn-processing order, rescue objectives, placement and partial recovery mechanics remain open.
 
+## Confirmed deployment organization
+- The overall deployment limit is the only restriction on squad size and squad count.
+- Players freely organize deployed mechs into squads, including single-mech squads and mixed-class compositions, and assign squad leaders.
+- Players may designate squads as AI-controlled or manually controlled before deployment.
+- At least one squad must start under player control, consistent with the existing tactical manual-control requirement.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
