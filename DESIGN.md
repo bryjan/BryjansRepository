@@ -287,7 +287,9 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Class 2 Knights Fortuna mechs often sacrifice survivability and are relatively inexpensive losses if unrecovered.
 - Knights Fortuna pilots and doctrine generally accept tactical risks but favor ejection when necessary.
 - Knights Fortuna offers SERE (Survival, Evasion, Resistance and Escape) training from the lowest pilot ranks, improving the odds of pilots returning.
-- Exact acquisition rules, recovery thresholds, mech catalog, ejection thresholds, SERE effects, recruitment profiles, research and support capabilities remain open.
+- Intelligence is a defining strength in both campaign and tactical gameplay: better starting contract intelligence, earlier advanced Intel research, specialized reconnaissance mechs and sensors, off-map reconnaissance support, and improved battlefield assessment through pilot training.
+- Electronic warfare (EWAR) is a secondary capability, not a major faction strength.
+- Exact acquisition rules, recovery thresholds, mech catalog, ejection thresholds, SERE effects, recruitment profiles, research projects and support limits remain open.
 
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
