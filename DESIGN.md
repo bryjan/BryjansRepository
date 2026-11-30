@@ -348,6 +348,11 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Candidate Silent Running mode: toggleable silent movement, reduced maximum AP, half radar signature and +1 energy generation.
 - These are provisional concepts, not committed mech designs or starting loadouts. Names, exact designs and numerical details are deferred until catalog development.
 
+### Reinhard's Privateers — Battlefield recovery
+- Recovery upgrade paths include salvage efficiency (usable recovery in worse condition), technology extraction (more research progress), rapid battlefield retrieval, and refurbishment (reduced restoration costs and downtime).
+- The starting general-purpose Class 3 mech has mech retrieval as its special ability.
+- Exact upgrade values, retrieval mechanics and starting mech design remain open.
+
 ### Reinhard's Privateers — Field engineering
 - Battlefield repairs can fully restore damaged or completely disabled components.
 - Repair capacity is finite; indefinite repairs are not possible.
