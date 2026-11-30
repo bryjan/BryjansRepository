@@ -6,6 +6,7 @@ Status: living document reconstructed from the repository at 74acacd (2026-11-29
 A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete information, squad coordination and combined arms. Python 3.10+. See README.md for controls and setup.
 
 ## Confirmed campaign vision
+- The player's organization is a mercenary corps in the military sense, not a corporation. Most factions are corporations, but not all.
 - Campaign means the replayable mercenary mode throughout this project unless explicitly qualified.
 - A more narrative-driven campaign is a distant possibility, outside current development scope.
 - At campaign start the player chooses a faction, providing a unique starting scenario, campaign effects and unlocks.
@@ -17,7 +18,7 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Exact research mechanics, contract structure, recovery rules, economy and campaign progression remain open.
 
 ## Confirmed campaign economy
-- The player operates a mercenary corporation.
+- The player operates a mercenary corps.
 - Campaign progression is contract-based and turn-based.
 - Contracts are randomly rolled and may be skipped.
 - Recurring pilot salary expenses depend on the number of pilots.
@@ -28,7 +29,7 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Exact rates, research and repair durations, contract generation and financial failure rules remain open.
 
 ## Confirmed contract reputation and intelligence
-- The mercenary corporation has separate reputation values for each mission type and each other contract-issuing faction.
+- The mercenary corps has separate reputation values for each mission type and each other contract-issuing faction.
 - Better contract intelligence must be unlocked.
 - Contract intelligence must be truthful: uncertainty is represented by wider ranges of possible conditions, not incorrect information.
 - Improved intelligence narrows uncertainty while remaining consistent with actual contract conditions.
@@ -58,7 +59,7 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 
 ## Confirmed pilot persistence and progression
 - Pilots are individually persistent characters with identity, experience, skills, certifications, health, salary and combat history.
-- Deployment is pilot-first: select a pilot, then choose from mech designs that the pilot is qualified to operate, the corporation has access to, and the operational class inventory can supply.
+- Deployment is pilot-first: select a pilot, then choose from mech designs that the pilot is qualified to operate, the corps has access to, and the operational class inventory can supply.
 - Pilots begin with personality traits and may acquire additional traits during after-action resolution.
 - Acquired traits are semi-random and influenced by events experienced by that pilot during battle.
 - On ranking up, the player selects and pays for skills and certifications; these may also affect recurring pilot salary.
@@ -89,7 +90,7 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Player access to tactical reinforcements must be unlocked.
 - Reinforcement sources include corporate reserve mechs and pilots, allied faction assistance, and enemy reinforcements. Enemy reinforcements must be consistent with disclosed contract intelligence.
 - Exact unlock requirements, arrival rules, interaction with initial deployment capacity and per-side reinforcement allocation remain open.
-- This is a deployment limit, not a confirmed limit on corporate inventory or pilot roster size.
+- This is a deployment limit, not a confirmed limit on corps inventory or pilot roster size.
 
 ## Confirmed battlefield recovery
 - Recovery occurs both during tactical battles and in after-action resolution.
@@ -154,14 +155,14 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Factions have predetermined mission types against particular other factions; these patterns generally remain fixed.
 - Taking contracts improves relations with the issuing faction and reduces relations with the opposing faction.
 - Early campaign play should allow the player to balance friendly and hostile relationships.
-- Consecutive missions against a particular faction progressively worsen its relationship with the corporation and reduce its contract offerings.
+- Consecutive missions against a particular faction progressively worsen its relationship with the corps and reduce its contract offerings.
 - Hostile relationships primarily cost access to faction support and associated unlock opportunities, and may result in fighting that faction during the endgame.
 - Exact reputation changes, consecutive-contract modifiers (if any), recovery rules, hostility thresholds and endgame relationship effects remain open.
 
 ## Confirmed campaign difficulty and failure
 - Reputation earned by completing a mission type unlocks harder and more lucrative contracts of that type.
 - Reputation in one mission type does not increase difficulty in unrelated mission types.
-- No campaign completion deadline or time-driven difficulty escalation; recurring corporate expenses still apply.
+- No campaign completion deadline or time-driven difficulty escalation; recurring corps expenses still apply.
 - Outright campaign failure should be relatively difficult to reach; ordinary mission losses should generally be recoverable setbacks.
 - Campaign failure occurs through failing the endgame or exhausting mechs/pilots and money such that recovery is no longer viable.
 - Exact reputation thresholds, difficulty distributions, financial recovery options and endgame failure conditions remain open.
@@ -274,7 +275,7 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 
 ## Faction 2 — Knights Fortuna
 - First playable faction and potential primary development focus; some of its mech designs already exist in the game.
-- Openly anti-corporate rebellious faction founded by former TMC special forces.
+- Openly anti-corporate rebellious faction founded by former TMC special forces; Knights Fortuna is not a corporation.
 - Specializes in smaller mech classes and intelligence.
 - Led by the romantic Lady Gawain, who fights for independence from TMC and all corporate overlords.
 - Lady Gawain personally pilots Lancer mechs; this is primarily lore, with a possible direct appearance as an endgame opponent.
@@ -292,6 +293,7 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Exact acquisition rules, recovery thresholds, mech catalog, ejection thresholds, SERE effects, training catalog, research projects and support limits remain open.
 
 ### Knights Fortuna off-map support
+- When calling covert reinforcements, the player selects available reserve pilots and mechs from a restricted reinforcement design catalog; upgrades expand eligible designs. Normal deployment eligibility does not automatically confer reinforcement eligibility.
 - Covert reinforcements are the faction's defining support ability. Upgrades increase reinforcement quantity and eligible mech class, capped at Class 3. Existing battlefield capacity and selectable arrival rules apply.
 - Drone-delivered resupply drops provide ammunition and light repairs.
 - Limited map-wide EWAR affects all entities, including friendly forces; most faction EWAR capabilities are mounted on mechs.
