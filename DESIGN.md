@@ -280,7 +280,11 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Lady Gawain personally pilots Lancer mechs; this is primarily lore, with a possible direct appearance as an endgame opponent.
 - Anti-corporate ideology puts Knights Fortuna at odds with nearly all other factions.
 - Knights Fortuna cannot lease external mech designs or purchase mechs from other factions.
-- Exact internal acquisition rules, recovered technology access, mech catalog, AI doctrine, recruitment profiles, research and support capabilities remain open.
+- Knights Fortuna can develop its own larger mechs and acquire enemy designs through battlefield recovery.
+- Its faction mech research primarily focuses on rearming noncombat mech platforms.
+- Internally developed larger mechs should generally be inferior conventional combat platforms or highly specialized designs, potentially with unique abilities such as covert underwater traversal.
+- High-quality conventional combat mechs must primarily be obtained through enemy recovery.
+- Exact acquisition rules, recovery thresholds, mech catalog, AI doctrine, recruitment profiles, research and support capabilities remain open.
 
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
