@@ -196,6 +196,13 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - The three-trait limit and prohibition on duplicate traits remain in effect.
 - Exact mandatory triggers, replacement selection rules and optional trait acceptance mechanics remain open.
 
+## Confirmed pilot injury and recovery
+- Injured pilots receive a randomly determined recovery duration measured in campaign turns.
+- Injured pilots cannot deploy until recovered.
+- Upgrades reduce the maximum possible recovery duration.
+- Keep injury management simple, without requiring injury severity categories or deployment penalties for injured pilots.
+- Exact injury triggers, recovery duration ranges, upgrade effects and recovery costs remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
