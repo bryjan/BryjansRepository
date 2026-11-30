@@ -348,6 +348,13 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Candidate Silent Running mode: toggleable silent movement, reduced maximum AP, half radar signature and +1 energy generation.
 - These are provisional concepts, not committed mech designs or starting loadouts. Names, exact designs and numerical details are deferred until catalog development.
 
+### Reinhard's Privateers — Off-map support and intelligence
+- Weak intelligence gathering is a faction weakness, making effective placement of wide-area bombardment difficult.
+- One-time heavy bombardment with wide area of effect, potential fires and residual pockets of smoke.
+- Similar wide-area smoke-only bombardment.
+- Callable swarm of fast remotely operated Class 1 quadrupeds resembling powder kegs, capable of self-destruction.
+- Exact support unlocks, smoke and swarm availability, damage, control mechanics and deployment limits remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
