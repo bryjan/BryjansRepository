@@ -300,6 +300,15 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - A callable scout drone has limited energy and can be shot down.
 - Exact unlocks, charges, arrival restrictions, repair amounts, EWAR effects and drone statistics remain open.
 
+## Confirmed reinforcement arrival rules
+- Reinforcements are exceptional rather than typical and may occur as mission events.
+- In most cases the player receives advance announcements of reinforcement arrival locations and estimated forces; Intel upgrades improve estimate precision.
+- Ordinary reinforcements arrive and must wait a turn before acting.
+- Knights Fortuna covert reinforcements are announced and initially have a three-turn arrival delay.
+- Knights Fortuna covert reinforcements may deploy from any map edge, never the battlefield interior.
+- Knights Fortuna covert reinforcements arrive on their own turn and may act that same turn.
+- Exact turn timing, ordinary reinforcement delays, announcement visibility to opposing teams and edge placement restrictions remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
