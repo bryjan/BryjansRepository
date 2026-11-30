@@ -203,6 +203,14 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Keep injury management simple, without requiring injury severity categories or deployment penalties for injured pilots.
 - Exact injury triggers, recovery duration ranges, upgrade effects and recovery costs remain open.
 
+## Confirmed research management
+- Internal research has three separate branches: Mechs, Intel and Management.
+- One project may be active per branch at a time, allowing three concurrent projects.
+- Research often costs credits; projects may complete instantly or require several campaign turns.
+- Research progresses even when the player skips a contract.
+- Some research projects require deploying a prototype mech, after which the player chooses one of two possible variants.
+- Exact branch contents, costs, durations, prototype testing requirements, consequences of prototype loss and permanence of variant choices remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
