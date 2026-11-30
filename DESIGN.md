@@ -337,6 +337,8 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Specializes in highly specialized Class 3 mechs with surprising and varied abilities.
 - Features unique mech designs with an aggressive, reckless design philosophy.
 - Intended to be the least serious faction in terms of mech design.
+- Starts with access to one understated, general-purpose Class 3 mech.
+- Better, less eccentric combat platforms must be procured through leasing or battlefield capture.
 - Leadership details, procurement, doctrine, training, support, economy and exact mech catalog remain open.
 
 ## Current gameplay
