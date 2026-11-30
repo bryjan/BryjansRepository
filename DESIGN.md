@@ -265,7 +265,12 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - In the game's solar system, TMC has deteriorated into an aristocracy.
 - Local TMC recently repelled a large-scale invasion.
 - Retooling for large-scale combat operations (LSCO) and growing incompetence have contributed to local systemic instability.
-- Playability, military doctrine, technology, political structure details, invasion origin and relationships with other factions remain open.
+- TMC is not a playable starting faction but issues contracts.
+- Every other faction must have a defined stance toward TMC.
+- TMC fields solid, cost-efficient mechs and relies heavily on artillery.
+- Its doctrine is inflexible and inefficient at deploying and fighting small forces.
+- Highly specialized squads can leave TMC vulnerable in chaotic situations.
+- Exact mech catalog, doctrine parameters, contract preferences, political structure details, invasion origin and individual faction relationships remain open.
 
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
