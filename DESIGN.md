@@ -229,6 +229,13 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Upgrades can increase the number of contracts offered or allow a contract to remain available the following turn.
 - Exact offering counts, persistence conditions, retention mechanics and upgrade branch assignments remain open.
 
+## Confirmed lost pilot recovery missions
+- Consolidate all currently lost pilots into one persistent recovery mission rather than separate missions per pilot.
+- A lost pilot has a three-campaign-turn grace period; after three turns without retrieval, the pilot has a 50% chance of becoming permanently lost each campaign turn.
+- Permanently lost pilots are no longer recoverable.
+- Track elapsed time separately for each lost pilot.
+- Exact turn-processing order, rescue objectives, placement and partial recovery mechanics remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
