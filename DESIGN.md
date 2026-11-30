@@ -117,6 +117,12 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Energy beam weapons and comparable speculative technologies fit the setting.
 - System geography, faction identities, technological limits and specific logistical abstractions remain open.
 
+## Confirmed mech customization scope
+- Full mech customization is an eventual optional feature for players who wish to engage with it.
+- All development should preserve compatibility with future full customization, but implementing the feature is the final development priority.
+- Preserve modular part compatibility, reusable design factories and class-based campaign inventory; avoid hard-coding tactical behavior to preset design identities where practical.
+- Preset deployment remains the baseline; exact customization interface, intermediate customization features, unlock requirements and equipment accounting remain undecided.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
