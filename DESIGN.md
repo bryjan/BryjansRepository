@@ -182,6 +182,13 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Faster progression for combat pilots is acceptable given their greater exposure to risk.
 - Exact experience amounts, success modifiers, damage bonus formulas and rank thresholds remain open.
 
+## Confirmed pilot progression limits
+- Pilot progression is limited to encourage specialization.
+- Rank 6 is the highest pilot rank.
+- Provisionally, pilots may take two courses per rank-up; courses encompass skills and certifications.
+- Pilots may have at most three personality traits, with no duplicate traits.
+- Exact course allowance is provisional; starting rank, course prerequisites, unused course allowances and trait replacement at capacity remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
