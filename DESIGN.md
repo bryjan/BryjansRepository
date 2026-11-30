@@ -189,6 +189,13 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Pilots may have at most three personality traits, with no duplicate traits.
 - Exact course allowance is provisional; starting rank, course prerequisites, unused course allowances and trait replacement at capacity remain open.
 
+## Confirmed conditional trait acquisition
+- Trait acquisition can be mandatory or optional.
+- Mandatory traits must be acquired, replacing an existing trait when the pilot is at the three-trait limit.
+- Optional traits may be declined.
+- The three-trait limit and prohibition on duplicate traits remain in effect.
+- Exact mandatory triggers, replacement selection rules and optional trait acceptance mechanics remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
