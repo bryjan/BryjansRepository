@@ -223,6 +223,12 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Do not introduce separate campaign currencies for fuel, ammunition, raw materials or research points; abstract relevant expenses into credits.
 - Tactical ammunition and ability charges remain meaningful during battles.
 
+## Confirmed contract availability
+- Standard contract offerings are randomly rolled each campaign turn.
+- Some contracts persist across turns, including lost pilot recovery missions.
+- Upgrades can increase the number of contracts offered or allow a contract to remain available the following turn.
+- Exact offering counts, persistence conditions, retention mechanics and upgrade branch assignments remain open.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
