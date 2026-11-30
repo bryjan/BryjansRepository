@@ -216,6 +216,13 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Exclusive choices primarily occur through prototype mech variant selection, with occasional exceptions possible elsewhere.
 - Exact exclusive projects and variant choices remain open.
 
+## Confirmed campaign resources
+- Credits are the sole general-purpose campaign currency.
+- Recovered technology is tracked as progress toward specific unlock requirements, not as spendable currency.
+- Mech inventory, persistent pilots, reputation and research progress remain separately tracked.
+- Do not introduce separate campaign currencies for fuel, ammunition, raw materials or research points; abstract relevant expenses into credits.
+- Tactical ammunition and ability charges remain meaningful during battles.
+
 ## Current gameplay
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
