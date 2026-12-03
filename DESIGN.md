@@ -1,382 +1,216 @@
 # ASCII Mech Game — Design
 
-Status: living document reconstructed from the repository at 74acacd (2026-11-29). Existing behavior is distinguished from proposed principles. Earlier conversation-only decisions are not recovered.
+Status: consolidated confirmed high-level design for the initial replayable mercenary campaign. This is the intended design, not a claim of implementation. TODO.md tracks implementation and verification; README.md documents playable controls. Where specific values or implementation details are not settled, they remain open.
 
-## Vision
-A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete information, squad coordination and combined arms. Python 3.10+. See README.md for controls and setup.
+## Vision and scope
 
-## Confirmed campaign vision
-- The player's organization is a mercenary corps in the military sense, not a corporation. Most factions are corporations, but not all.
-- Campaign means the replayable mercenary mode throughout this project unless explicitly qualified.
-- A more narrative-driven campaign is a distant possibility, outside current development scope.
-- At campaign start the player chooses a faction, providing a unique starting scenario, campaign effects and unlocks.
-- Exact faction identities, effects, unlock conditions and ongoing faction relationships remain undecided.
-- The main game combines tactical map decisions with broader decisions in a persistent campaign mode.
-- Mech and pilot losses can be permanent; tactical decisions must weigh those losses against mission objectives.
-- Campaign mode includes research and contract decisions.
-- Narrative is lightweight, delivered through descriptions and guides rather than requiring a heavily scripted story.
-- Exact research mechanics, contract structure, recovery rules, economy and campaign progression remain open.
+- Terminal-based, turn-based mech tactics emphasizing terrain, incomplete information, squad coordination, combined arms and persistent strategic decisions. Python 3.10+.
+- Campaign means the replayable mercenary mode, not the future more narrative-driven campaign. The player commands a mercenary corps in the military sense; most factions are corporations, but not all.
+- A fictional solar system, middle ground between grounded and speculative science fiction; energy beams are plausible, logistics and resources meaningful. Narrative primarily through descriptions, briefings and guides.
+- Choose a playable faction with a unique starting scenario, inherent capabilities, access and research. Losses of pilots and mechs can be permanent. No time-driven difficulty escalation or campaign deadline.
+- Seven factions initially exist in every campaign, three playable: Knights Fortuna, Reinhard's Privateers, Stability Defense Inc. The eighth faction is reserved; fourth playable faction deferred. Unselected playable factions exist independently with AI doctrines, relationships and contract opportunities. The player's own faction never issues contracts to the player; Biological Weapons never issues contracts.
+- Full mech customization is optional and last in development priority. Preserve modular construction and capability-based behavior; preset designs and class-based inventory are baseline.
 
-## Confirmed campaign economy
-- The player operates a mercenary corps.
-- Campaign progression is contract-based and turn-based.
-- Contracts are randomly rolled and may be skipped.
-- Recurring pilot salary expenses depend on the number of pilots.
-- Recurring mech upkeep depends on the number and classes of available mechs.
-- Each campaign turn begins with salary and upkeep payments, followed by review of randomly generated contracts and management of research, roster and equipment.
-- Accept a contract or skip the turn. If deployed, resolve the tactical battle and process rewards, damage and permanent losses before advancing.
-- Skipping advances the campaign turn, allowing research and repairs to progress while recurring expenses remain payable. Contract rerolls are not free.
-- Exact rates, research and repair durations, contract generation and financial failure rules remain open.
+## Campaign loop, economy and management
 
-## Confirmed contract reputation and intelligence
-- The mercenary corps has separate reputation values for each mission type and each other contract-issuing faction.
-- Better contract intelligence must be unlocked.
-- Contract intelligence must be truthful: uncertainty is represented by wider ranges of possible conditions, not incorrect information.
-- Improved intelligence narrows uncertainty while remaining consistent with actual contract conditions.
-- Contract availability is gated by both reputation for the relevant mission type and reputation with the issuing faction.
-- Exact reputation thresholds, intelligence unlock mechanisms, intelligence fields, difficulty scaling and numerical ranges remain undecided.
+- Start with faction-specific fixed credits, class inventory, available designs, pilots (ranks, qualifications and traits), relationships, capacities and support. No research projects completed; inherent starting capabilities do not require research. Initial contracts and recruit candidates generated normally. No recurring expenses charged at campaign creation.
+- Management: review contracts, deploy or skip, manage research, pilots, repairs and equipment. On battle completion process structured results, payments, damage, casualties and recovery, then advance the campaign turn. Skipping advances research and repairs and incurs recurring expenses. No free rerolls. Ordinary contracts and skip unavailable after endgame commitment.
+- Credits are the sole general-purpose currency. Recovered technology counts toward individual unlocks, not spendable currency. No strategic fuel, ammo or material inventories.
+- Deployment has a flat per-design credit cost (e.g. cheap/cost-effective/expensive), charged on initial deployment and reinforcement selection. No duration, movement, ammunition or energy surcharges; replenish consumables fully at no additional cost between missions. No refunds for unused ammunition.
+- Salaries depend on pilot rank, skills and certifications; rank and class certifications cause the largest increases. Mech upkeep depends on class and counts all owned mechs including damaged ones. Calculate recurring expenses at turn advance from current roster/inventory, without prorating. Pay recurring expenses before funding repairs on turn transition.
+- Deployment, reinforcement deployment, salaries and upkeep may incur debt. No interest, penalties or credit limit. Recruitment, purchases/construction, training, research and repair funding require full available credits. Existing forces can undertake contracts while in debt.
+- Forecast current credits, individual pilot/instructor salaries, mech class count/unit upkeep/total, total expenses and projected credits; distinguish funded/unfunded repairs. Negative balance warning is nonblocking.
+- Ordinary failure should generally be recoverable. Campaign defeat when there are no usable pilots (injured count, missing do not; instructors are retired from combat) or no mechs, and no money to recover; exact handling of edge cases should be validated. Endgame mission failure also ends campaign.
+- After-action report: objective outcome, reward, initial/reinforcement deployment expenses, required repairs, total expenditures, net result, casualties, recoveries and relevant combat statistics; avoid double-charging expenses already paid. Turn summary includes research/repair completions and pending repairs, injury recoveries, missing losses, instructor retirements, salaries/upkeep and balance.
+- Retain unlimited compact chronological turn summaries and AARs; no detailed tactical logs, snapshots or replay in campaign saves. Corps cumulative informational statistics: contracts by outcome, credits earned/spent, enemies destroyed, friendly mechs lost and personnel casualties.
 
-## Confirmed research and technology access
-- Research combines internal faction-specific research and external acquisition of technology/access.
-- The corporation researches the unique research tree of its starting faction.
-- External unlocks can be earned by retrieving a required quantity of a particular mech frame.
-- Good reputation with another faction can grant temporary access to mechs.
-- Distinguish earned unlocks from reputation-dependent temporary access.
-- Research costs, prerequisites, durations, recovery thresholds, access thresholds and consequences of losing access (including treatment of already-owned equipment) remain undecided.
+## Inventory, acquisition, repair and recovery
 
-## Confirmed mech inventory and acquisition
-- Campaign mech inventory tracks quantities by size class, not individually persistent mech designs.
-- Specific mech types are selected at deployment from available design unlocks and class inventory.
-- Class 2 mechs can be purchased directly.
-- Class 3 mechs can be purchased when a friendly faction has the necessary capability.
-- Faction unlocks can enable internal construction of larger mechs; functionally, construction uses the same acquisition abstraction as purchasing.
-- Avoid individual mech inventory micromanagement to suit the ASCII interface.
-- Surviving mechs return to their class inventory pool; damaged mechs require repairs before becoming available for deployment.
-- Track operational and under-repair quantities by class rather than persistent individual component damage between missions.
-- Destroyed and unrecovered mechs are permanently deducted from inventory.
-- Repairs cost both credits and campaign turns, proportional to damage sustained. Downtime allows repairs to progress.
-- Exact repair formulas, scheduling, deployment configuration details, costs and access restrictions remain open.
+- Own quantities by class, not individually persistent mech designs/components. Select a pilot first, then a design with access, certification and operational class inventory. Separate inventory capacity per class (upgradeable) from tactical deployment cap and pilot roster cap. Track operational and damaged quantities.
+- Class 2 normally directly purchasable; Class 3+ requires a friendly faction capable of supplying the class or internal manufacturing unlock. Knights Fortuna cannot buy externally or lease. Purchases and internal construction instantaneous, same inventory abstraction, no production queues.
+- Permanent design access through internal research or required quantity of particular recovered frames. Reputation-dependent external access is temporary: losing threshold revokes access, restoring reputation restores access; permanently unlocked designs and owned class inventory unaffected.
+- External procurement and design leasing have separate thresholds, generally increasing with class; universal percentage external purchase premium over internal construction, universal percentage leasing premium on deployment cost only. No upfront/recurring license, repair or upkeep premium. Permanent unlock removes leasing premium.
+- Operational mechs may be sold immediately for a fixed percentage of internal manufacturing cost for their class, regardless of acquisition source. Damaged mechs cannot be sold; can be scrapped immediately whether funded or not, no proceeds or refund, removing slot/upkeep/repair obligation.
+- Damage produces repair cost proportional to damage sustained times design base repair cost, applicable discounts afterward. Damage aggregation formula open. Automatically fund cheapest pending repairs first whenever credits permit, including after new income; no manual priority or reserved funds. Once fully paid, each repair completes on the next campaign turn. No simultaneous repair limit. Unfunded damage remains unavailable and incurs full upkeep. Faction cost discounts possible, not duration reductions.
+- Destroyed and unrecovered owned mechs are permanently lost. Surviving extracted/secured mechs return to inventory, damaged ones repaired. Recovered eligible enemy mechs enter inventory without acquisition cost, normal repair/upkeep/cap. If capacity exceeded, keep best-condition eligible mechs first; sell excess at standard resale, retain tech progress, report credit proceeds in AAR.
+- Physical recovery during battle and after-action. Battlefield control means no hostile forces remain, not merely that one team remains. With control, automatically secure abandoned mechs and surviving ejected pilots. Without control, mechs must be physically recovered and extracted; ejected pilots have outcome probabilities.
+- Recovered good-condition frames may provide both technology progress (study period) and usable class inventory; poor-condition frames provide technology only. No forced choice. Exact thresholds/study duration/towing implementation open.
+- Ejected abandoned mech remains inert with condition, ammunition and equipment; vulnerable, recoverable by either side, frees active slot, cannot be repaired back into operation during same battle (even Privateers). A disabled mech with pilot aboard still counts active and can be repaired and resume combat.
 
-## Confirmed pilot persistence and progression
-- Pilots are individually persistent characters with identity, experience, skills, certifications, health, salary and combat history.
-- Deployment is pilot-first: select a pilot, then choose from mech designs that the pilot is qualified to operate, the corps has access to, and the operational class inventory can supply.
-- Pilots begin with personality traits and may acquire additional traits during after-action resolution.
-- Acquired traits are semi-random and influenced by events experienced by that pilot during battle.
-- On ranking up, the player selects and pays for skills and certifications; these may also affect recurring pilot salary.
-- Permanent pilot loss removes accumulated individual progression.
-- Exact rank thresholds, trait effects and probabilities, skill trees, certification prerequisites, training costs, salary modifiers and health/recovery rules remain open.
+## Contracts, reputation and force generation
 
-## Confirmed personality and leadership
-- Pilot personality traits influence autonomous tactical decisions as well as mechanical performance where appropriate.
-- Many traits should combine benefits and drawbacks; purely beneficial or detrimental traits are acceptable, particularly earned traits.
-- Squad leader skills improve combat assessment by reducing the natural variance in the existing assessment system, without granting hidden information.
-- Leadership also shifts the collective personality and behavior of the squad, influencing individual pilots' tendencies. A capable leader can encourage a cautious pilot to push further.
-- Individual personality remains relevant under leadership influence.
-- Exact trait definitions, assessment variance formulas, leadership influence strength and interaction with orders remain open.
+- Separate reputation by mission type and issuing faction. Difficulty depends on mission-type reputation, not company strength, time, starting faction or research. Higher reputation unlocks higher ForceCost ranges, favors offers near the upper range while allowing easier contracts. No displayed difficulty rating; judge intelligence and mission type. Success (especially harder missions) increases mission-type reputation; failure lowers it; partial often neutral, sometimes small gain/loss. Mission-type reputation also directly affects payout for otherwise identical contracts.
+- Faction relations affect issuer frequency and access, not base payment (SDI exception). Success increases issuer relations, failure reduces them, partial varies; strategic importance may affect gains. Opposing faction loses reputation regardless of outcome, normally smaller than issuer gain. Consecutive hostility against each faction accelerates loss; unrelated contracts neither increase nor reset streak. Completing a contract for that faction resets streak but does not restore lost reputation. At permanent hostility threshold, no more offers from that faction and no normal contract recovery.
+- Factions have predetermined patterns of mission types against others. Starting faction does not bias mission-type offer frequency; player choices/mission-type reputation drive specialization. Initial mission-type reputation and per-type ForceCost ranges are common across playable factions; starting faction relations are lore-based.
+- Fixed number of standard offers per turn, upgradeable via Management. No duplicate mission types in one offer list even with different issuers. A retention upgrade allows selecting one standard offer to retain next turn, repeatable indefinitely by selecting again; retained offer counts toward capacity/uniqueness and retains original force, reward, intelligence and terrain. Permanently hostile issuer withdraws it. Special persistent rescue is separate.
+- Full AI force composition fixed when offer generated, including planned scripted reinforcements; select pre-authored faction squad templates by required roles and shared ForceCost, essentials first then appropriate squads. Budget soft; last squad may slightly exceed target. Use actual generated force, not target budget. All AI faction designs available, no difficulty gate/class restrictions; difficulty primarily force size, AI pilot quality grows slower. Pilot skills/traits not counted in ForceCost.
+- Reward rises with actual enemy ForceCost; allied ForceCost reduces reward at a lower rate than enemy cost increases. Include planned allied/enemy reinforcements even if prevented or never arrive. Exclude off-map support. Objective-specific payment and partial success rules apply; casualties don't directly dock pay unless force protection is itself the objective.
+- Offer fixes eligible terrain preset (equal probabilities within mission's list), map size (primarily mission type and participating ForceCost), force, support, objective brief and reward; generate actual map on acceptance. Six current presets: Temperate Frontier, Badlands, Mountain Pass, River Basin, Super City, Open Steppe.
+- Briefing available during contract selection; faction-specific narrative templates, issuer/opponent, strategic purpose, objective, payment, intelligence, preset/size, known support. Planned/unexpected variants where sensible affect preparation, intelligence, squads, deployment and support, not objective rules.
+- Deployment preview may show map information legitimately known, objective and eligible deployment areas only. Automatically place squads near edge; certain missions let player choose eligible edge, others fixed. No initial enemy contact. Extraction any map edge except enemy deployment edge; individual mechs can extract independently, retain damage, free slots, cannot return that mission.
 
-## Confirmed command hierarchy
-- The player acts as their own team commander; there is no separate persistent player commander character, stats or progression.
-- AI team-level decisions are governed by faction AI decision-making rather than an individually identifiable or tracked commander entity.
-- Individual pilot and squad leader personality and progression remain relevant at their respective tactical levels.
-- Specific faction doctrine parameters and their interaction with team planning remain open.
+## Intelligence
 
-## Confirmed battle scale
-- Intended maximum battle size is 20 mechs per side (40 total).
-- Use a flat deployment count limit, starting at six mechs for the player and upgradeable toward 20.
-- Deployment capacity upgrades occur during campaign progression, not during tactical battles.
-- Tactical reinforcements are permitted, subject to the overall 40-mech battle cap.
-- The 40-mech cap counts simultaneously active mechs, not cumulative participants. Destroyed mechs free active capacity for reinforcements.
-- Destroyed mechs should impose minimal ongoing simulation cost; retain necessary wreck and after-action data without active-unit processing.
-- Player access to tactical reinforcements must be unlocked.
-- Reinforcement sources include corporate reserve mechs and pilots, allied faction assistance, and enemy reinforcements. Enemy reinforcements must be consistent with disclosed contract intelligence.
-- Exact unlock requirements, arrival rules, interaction with initial deployment capacity and per-side reinforcement allocation remain open.
-- This is a deployment limit, not a confirmed limit on corps inventory or pilot roster size.
+- Four independent campaign categories. All information truthful, incomplete at low quality, narrower accurate ranges at higher quality.
+- Force Intelligence: combined strength/composition; maximum shows exact allied/enemy designs, counts and ForceCost, not squad organization, deployment positions or pilot qualifications.
+- Objective Intelligence: mission-specific effect; some missions gain no benefit. Define individual effects during implementation. Objective location may be exact, approximate or unknown independently of terrain knowledge.
+- Terrain Intelligence: probability of revealing entire terrain map; maximum guaranteed, no partial reveal progression. Does not reveal units or provide live surveillance. Preset and map size always known.
+- Support Intelligence: at maximum all enemy off-map capabilities, uses and upgrades, not exact activation timing or targets. No dedicated automatic tracking of enemy uses.
+- No personnel intelligence category or enemy squad starting positions, even approximate. No general team-wide tactical intelligence research bonuses; tactical intelligence arises from equipment, qualifications and existing systems.
 
-## Confirmed battlefield recovery
-- Recovery occurs both during tactical battles and in after-action resolution.
-- The player controls the battlefield at match end when all enemy forces have withdrawn or been destroyed.
-- With battlefield control, automatically recover all abandoned mechs and surviving ejected pilots.
-- Recovery yields depend on the condition of recovered mechs and pilots; recovery does not guarantee an operational mech.
-- Without battlefield control, mechs must be physically retrieved during the mission to be recovered.
-- Without battlefield control, ejected pilots have mission-type-dependent probabilities of dying, returning or becoming lost.
-- Recovered mechs in good condition can contribute to both technology unlock progress and class inventory, with a study period required.
-- Recovered mechs in poor condition contribute only to technology unlock progress, not usable class inventory.
-- No mutually exclusive choice between research and inventory recovery is required.
-- Exact condition thresholds, study duration, repair interaction, retrieval mechanics, pilot outcome probabilities and the long-term status of lost pilots remain open.
+## Mission objectives and battle completion
 
-## Confirmed endgame and narrative transition
-- The mercenary campaign endgame is triggered by achieving one of the final research unlocks.
-- The player chooses either to rebel against the solar system's main government or to eliminate all factions opposing that government.
-- The chosen path presents a series of difficult missions.
-- This endgame transition is also the intended starting point of the future, more narrative-driven campaign; that expanded narrative campaign remains outside current development scope.
-- Exact research triggers, mission sequences, faction identities, victory conditions and post-endgame play remain open.
+- Match only ends when all active mechs of one opposing side are gone (destroyed, abandoned or extracted). Disabled occupied mechs still count. Multiple teams allied on the same side must be supported. Evaluate objective outcome separately from battle termination; completing an objective does not itself end battle.
+- Raid: occupy one or more designated areas with at least one operational friendly mech through the enemy response (one full hold); enemy presence does not prevent it. Secured target stays secured. All/some/none success/partial/failure; proportional target reward; more targets higher reward; no additional force-survival requirement.
+- Raid Defense: reverse Raid roles; prevent enemy occupation; proportional targets protected.
+- Assault / Defense: remove opposing force from battlefield. Different attacker/defender preparation, deployment and orders, not separate base capture requirement.
+- Diversion: cumulative raw damage inflicted as percentage of total enemy force health. No special repair/effectiveness accounting; exact thresholds and reinforcement treatment open.
+- Destroy Target: destroy designated one or more enemy mechs outright; proportional payment, more targets higher reward.
+- Search and Destroy: low initial intel, few designated targets; neutralize by pilot ejection/death, withdrawal insufficient.
+- Fire Support: player supports allied AI fighting enemy AI; payment based on damage personally inflicted (direct fire and artillery equal), multiplier for allied mission outcome; failure still pays damage, allied damage not directly counted.
+- Retrieval: recover designated abandoned/disabled mechs physically and extract them. Multiple targets and proportional outcome where appropriate.
+- Reconnaissance: visually identify specified percentage of enemy force; radar alone insufficient, destruction not required.
+- These ten standard mission types are initial scope. Escort and Breakthrough deferred. Persistent missing pilot rescue is separate. Exact scoring thresholds, mission variations and reward formula coefficients open.
 
-## Confirmed setting and technology
-- The game takes place in a fictional solar system, not our own.
-- The setting strikes a middle ground between grounded and speculative science fiction.
-- Logistics and resource constraints remain meaningful despite advanced technology.
-- Energy beam weapons and comparable speculative technologies fit the setting.
-- System geography, faction identities, technological limits and specific logistical abstractions remain open.
+## Pilots and personnel
 
-## Confirmed mech customization scope
-- Full mech customization is an eventual optional feature for players who wish to engage with it.
-- All development should preserve compatibility with future full customization, but implementing the feature is the final development priority.
-- Preserve modular part compatibility, reusable design factories and class-based campaign inventory; avoid hard-coding tactical behavior to preset design identities where practical.
-- Preset deployment remains the baseline; exact customization interface, intermediate customization features, unlock requirements and equipment accounting remain undecided.
+- Persistent pilot identity, experience, qualifications, traits, health, salary, history. Stable identity independent of editable name recommended for implementation. Player is own commander; no separate persistent commander character. AI team commander is faction doctrine, not tracked individual.
+- Universal experience pool; participation baseline, success full XP, partial reduced, failure further reduced, damage received bonus. Ejected survivors get full participation credit; reinforcements only if actually arrive. Missing retain XP, promote upon rescue. No squad leader XP bonus.
+- Automatic rank promotion at increasing thresholds, salary increases. Rank 6 maximum, no additional XP/prestige thereafter; traits and statistics continue. Qualification capacity by rank: 1=0, 2=2, 3=4, 4=6, 5=8, 6=10. Recruits with instructor/research-granted initial qualifications have capacity max(rank allowance, initial qualification count), capped ten; allowance persists through retraining until overtaken by rank.
+- No training tokens or saved training opportunities. Skills/certifications paid instantly at fixed credit cost independent of rank, injured may train. Higher certifications generally cost more. Class 2 needs no certification; Class 3+ each class cert consumes one slot, generally sequential prerequisites. No equipment qualifications or rank gates other than capacity. Shared skills plus faction-exclusive; advanced skills distinct, research/prerequisites as appropriate, stack with prerequisite skills. Fixed bonuses, no inherent rank combat bonuses; no ForceCost effect.
+- All pilots can retrain from start: replace any skill/cert not prerequisite of retained qualifications, pay full new price, no refund, meet normal requirements, salary updates. No Management unlock needed.
+- Recruitment shared underlying baseline; differences via upgrades and available training. Prospective pool refreshes entirely every campaign turn including skip. Can hire any number in current pool with money and slots, no replacements until next turn. Upgrades separately improve candidate count, ranks, qualifications, Personnel Assessment (one initial personality trait selected from eligible pool including bad), Basic Training Improvement (some recruits not Uninitiated). Instructor/research changes affect newly generated candidates next turn only. Upfront recruitment fee scales with rank/qualifications.
+- Almost all new recruits have Uninitiated debuff until surviving first combat or multiple successful missions; replaced by random qualifying trait, failed mission more likely negative. Personnel Assessment does not remove Uninitiated.
+- Maximum three distinct traits. New traits based on actual experience in most recent missions, not arbitrary random after battle; randomness among qualifying traits permitted. Mandatory trait replaces directly conflicting trait first, otherwise free slot or player's replacement choice at cap. Optional may decline. Skills mostly beneficial, traits positive/negative/mixed; primarily mechanical, apply manual/AI, occasional behavioral effects. Exact recent mission window, numerical effects and acquisition triggers open.
+- Single upgradeable roster cap includes available, injured and missing employed pilots. Dead and fully retired excluded; instructors separate, no cap and no pilot slot. Injured unavailable for randomly determined turns, research reduces duration, no severity categories or medical fees; salary continues. Missing no salary until recovery and can be declared permanently lost immediately, freeing slot and removing rescue eligibility.
+- Retirement permanent. Full retirement stops salary immediately; teaching retirement removes combat eligibility but pays salary for rank number of campaign turns. At most one eligible inherited qualification per generated recruit from active instructors' unique eligible pool, equal chances among unique qualifications, no stacking/duplicate weighting; prerequisites apply. Instructor contribution and salary stop individually at expiry or voluntary full retirement; already recruited pilots unaffected.
+- Archive permanently lost, dead and retired personnel with final identity/rank/qualifications/traits/statistics and recruitment/departure turns/reason; instructors separate until full retirement. Cumulative informational stats missions, enemies destroyed, damage dealt/received, ejections and injuries; chronological links to AARs, no duplicate logs or medals.
+- AI pilots generated for role, doctrine and difficulty, no persistent progression, use same rank/qualification/trait rules and capacities; prioritize needed class certification.
 
-## Confirmed mech class balance
-- A typical mech should be capable of handling approximately three typical mechs one size class below it.
-- A larger mech should be more cost-efficient than three mechs of the immediately smaller class, while requiring only one pilot and one deployment slot.
-- Larger classes are intentionally powerful progression rewards, not merely sidegrades.
-- Specialized smaller mechs can punch above their class under favorable tactical conditions, such as a Lancer closing to melee range.
-- Preserve meaningful situational counters rather than requiring equal effectiveness across classes.
-- Exact cost metrics, combat benchmarks, matchup conditions and numerical balance remain open; the three-to-one relationship is a design target, not a guaranteed outcome.
+## Ejection and persistent rescue
 
-## Confirmed tactical logistics
-- Weapons and abilities currently have limited charges; battlefield resupply should be supported where useful for the mission type.
-- Resupply may be provided by specialized logistics mechs or off-map support.
-- Off-map support and resupply availability may depend on campaign unlocks and mission type.
-- Exact replenishable resources, supply capacity, delivery rules, costs and unlock requirements remain open.
+- Ejection costs no AP/MP/energy; manually controlled player decides with pilot suggestion, AI pilots choose autonomously based on damage, mobility, threat, doctrine, skills and personality using legitimate information. Ejected pilots not tactical entities.
+- Postmission outcome for surviving ejected pilots recovered/missing/killed depends on mission type, location and combat circumstances; field control guarantees surviving pilots return. SERE improves survival and safe return.
+- All currently missing pilots consolidated into one persistent special rescue contract, exact known common location, no reward, normal deployment/repair expenses. Reach location with mech then same mech extracts, or eliminate/withdraw all enemies; all surviving missing pilots rescued, no passenger tracking.
+- Enemy faction from most recent mission creating missing pilot, randomly generated force no greater than that mission's enemy force; no scaling by rep or missing count. Standard intelligence. Fixed composition across turns/retries; retries restore original enemy force. Newly missing pilots update latest faction/force basis (exact regeneration procedure open). Enemies mostly patrol, few search, initially do not know pilot location. If enemies discover and kill pilots no retry, close when no recoverable pilots; otherwise retry failed rescue.
+- Individual three-turn grace, then 50% permanent loss per turn. Rescue restores availability immediately unless injured (remaining recovery duration), salary and retained progression. Missing pilots may be declared permanently lost early.
 
-## Confirmed additional mission types
-- Diversion: create a diversion by inflicting damage on enemy forces.
-- Destroy Target: locate and destroy a particular strategic enemy mech.
-- Fire Support: support an allied AI team fighting an opposing AI team by providing artillery support while protecting the player's own forces.
-- Exact damage thresholds, target identification, extraction requirements, support scoring, allied AI coordination and victory/failure conditions remain open.
-- Previously proposed mission types beyond existing implemented scenarios remain candidates pending confirmation.
+## Research and technology
 
-## Confirmed contract reward structure
-- Contract success criteria and reward structures depend on the individual contract.
-- Rewards may scale with the degree of success rather than being exclusively binary.
-- Fixed rewards and binary success conditions remain valid where appropriate.
-- Exact scoring metrics, payment thresholds, partial success rules and bonus formulas remain open.
+- Three branches Mechs, Intelligence, Management; one active project each, three possible concurrent. Shared pool plus faction-specific projects; shared identical cost, duration, prerequisites and benefits. No branch tiers, mandatory branch completion counts or global gates; individual prerequisites only, cross-branch allowed.
+- Fully pay upfront, may complete instantly or after fixed campaign turns. No cost/duration reductions. Suspend/switch/resume with funding/progress retained, paused no progress. Prerequisites fully completed. All branches and full faction tree visible from start with costs, duration, dependencies, benefits and progress.
+- Completion immediately applies benefit except next-turn systems such as candidate generation. Branch becomes idle, no auto selection; nonblocking warning before advancing.
+- Rare exclusive choices (primarily prototype variants, possible cross-branch). Exclusivity at completion, not funding; can fund both but excluded alternatives lose progress/payment. Display exclusions upfront. Some prototype projects require deployment and select one of two variants; details open.
+- Management includes roster/class/active deployment capacities, contract slots/retention, recruitment, injury recovery and appropriate support upgrades. Mech design recovery progresses separate specific unlock targets. No general tactical intelligence research effects.
 
-## Confirmed faction relationships
-- Factions have predetermined mission types against particular other factions; these patterns generally remain fixed.
-- Taking contracts improves relations with the issuing faction and reduces relations with the opposing faction.
-- Early campaign play should allow the player to balance friendly and hostile relationships.
-- Consecutive missions against a particular faction progressively worsen its relationship with the corps and reduce its contract offerings.
-- Hostile relationships primarily cost access to faction support and associated unlock opportunities, and may result in fighting that faction during the endgame.
-- Exact reputation changes, consecutive-contract modifiers (if any), recovery rules, hostility thresholds and endgame relationship effects remain open.
+## Tactical scale, leadership and AI
 
-## Confirmed campaign difficulty and failure
-- Reputation earned by completing a mission type unlocks harder and more lucrative contracts of that type.
-- Reputation in one mission type does not increase difficulty in unrelated mission types.
-- No campaign completion deadline or time-driven difficulty escalation; recurring corps expenses still apply.
-- Outright campaign failure should be relatively difficult to reach; ordinary mission losses should generally be recoverable setbacks.
-- Campaign failure occurs through failing the endgame or exhausting mechs/pilots and money such that recovery is no longer viable.
-- Exact reputation thresholds, difficulty distributions, financial recovery options and endgame failure conditions remain open.
+- 20 active conventional mechs per side, 40 total; player starts with six active slots and upgrades to 20. Destroyed/abandoned/extracted free slots, disabled occupied count. Destroyed entities retain necessary wreck/AAR data without costly processing.
+- Deployable infantry/fireteams, scout drones and explosive quadrupeds exempt normal slots; no separate global cap, limited by carrier/support capacity. BW Class 1 exempt and limited lifespan; Class 2+ counts normally. Performance to be validated.
+- Any squad size/count within active cap, mixed classes or single-mech squads, choose leader and manual/AI control before deployment. At least one surviving friendly squad remains manual. Player explicit orders retained.
+- Leader permanently destroyed/abandoned/extracted: next in squad list automatically succeeds. Disabled occupied leader with functional comms retains leadership. Temporary communications loss preserves membership; original priority can resume on restoration (implementation details open). Current leader's squad-wide skills apply to leader and connected members, including single-mech squads. Skills reduce assessment variance without hidden information; leadership influences collective personality without erasing individuals.
+- AI concentration: when perceived enemy force exceeds combined two strongest available squads, coordinate most available squads into synchronized attack rather than piecemeal and override ordinary patrol/defense; use legitimate shared intel. If substantially outmatched even concentrated, harass/skirmish, use artillery liberally, withdraw quickly. Conventional factions usually prioritize force preservation over mission, with faction/mission exceptions; BW prioritizes larger organisms. Exact thresholds open.
+- A typical mech should handle about three typical units one class smaller and be more cost-efficient while consuming one slot/pilot. Larger classes powerful progression rewards; smaller specialists can punch above size in favorable circumstances. No design universally superior within its own class; tradeoffs. Numerical balance through playtesting.
+- Resupply by specialized logistics entities/off-map support; finite tactical ammunition, energy and ability charges, field repair as supported. Exact general resource transfer rules open.
 
-## Confirmed pilot recruitment and initiation
-- All factions share the underlying baseline pilot recruitment system; faction-specific pilot differences come from available training and upgrades rather than distinct baseline profiles.
-- Recruitment presents a randomly generated list of prospective pilots.
-- Research unlocks more recruitment options, better pilots and more information about recruits.
-- New recruits almost always begin with an Uninitiated trait that imposes a debuff.
-- Uninitiated persists until the pilot survives their first combat or completes multiple successful missions.
-- Upon qualifying, Uninitiated is replaced by a random trait; a failed mission makes a negative replacement trait more likely.
-- Exact training catalogs, recruitment refresh timing, costs, information fields, debuff effects, qualifying combat definition, successful mission count and replacement trait probabilities remain open.
+## Communications and electronic warfare
 
-## Confirmed pilot experience
-- Pilots use a universal experience pool for rank progression rather than separate discipline-specific experience pools.
-- Mission participation provides baseline experience, with a modifier based on mission success.
-- Pilots who receive damage during a mission earn an additional experience bonus.
-- Faster progression for combat pilots is acceptable given their greater exposure to risk.
-- Exact experience amounts, success modifiers, damage bonus formulas and rank thresholds remain open.
+- Sensor disruption (visual/radar), comms disruption (sharing), targeting disruption (accuracy), energy interference (generation), countermeasures (resistance), deception (false contacts). EWAR source/type defines severity (reduction or disable), duration and source detectability (direction/exact/none). General resistance affects all; specific resistance reduces severity or chance of effect. Only strongest effect of same type at once, distinct effects coexist; next strongest resumes when stronger expires. Display affected systems/penalties and alerts where not obvious; source not automatically known.
+- Partial comms disruption: connected members coordinate/share, disconnected operate locally; complete loss independent but squad membership preserved. AI disconnected members retain last orders unless extreme risk and assess locally; no new orders. Retain old intelligence, age normally; gather local contacts; automatically synchronize when restored with original timestamps, older does not overwrite newer. Share terrain and relevant estimates.
+- Player retains all live intelligence from own mechs regardless of comms; disrupted units cannot target using another's radar contact, manual coordinate targeting possible. Manual control remains unrestricted. BW entirely immune to EWAR. Humans and conventional attack helicopter unaffected by energy interference; susceptibility to other types depends on applicable systems (details open).
 
-## Confirmed pilot progression limits
-- Pilot progression is limited to encourage specialization.
-- Rank 6 is the highest pilot rank.
-- Pilots have a maximum of ten skill and certification courses; two courses per rank-up remains the provisional allocation.
-- Pilots may have at most three personality traits, with no duplicate traits.
-- Exact course allowance is provisional; starting rank, course prerequisites, unused course allowances and trait replacement at capacity remain open.
+## Off-map support and reinforcement
 
-## Confirmed conditional trait acquisition
-- Trait acquisition can be mandatory or optional.
-- Mandatory traits must be acquired, replacing an existing trait when the pilot is at the three-trait limit.
-- Optional traits may be declined.
-- The three-trait limit and prohibition on duplicate traits remain in effect.
-- Exact mandatory triggers, replacement selection rules and optional trait acceptance mechanics remain open.
+- Faction-specific unlocked player abilities automatically available each mission, limited uses reset per mission, no carryover; team-level activation, no AP/MP/energy/ammo or specific pilot requirement, no extra credit activation cost except reinforcement deployment. Ability-specific targeting, delays and charges. AI allied/enemy support independent, mission-defined (often absent in unexpected battles), use shared effects where practical and legitimate intel.
+- No generic player-requestable conventional reinforcements. Scripted conventional allied/enemy forces permitted by mission, advance announcement to opposing side, original deployment edge, cannot act arrival turn, active cap. Planned reinforcements reflected in offer composition/intelligence.
+- Knights Fortuna alone has player-requestable covert reinforcements: one request per mission, choose available reserve pilots and eligible designs, ordinary inventory/certification and costs; only if sufficient active capacity already free, reserve capacity until arrival (implementation assumption to validate). Capacity upgrade sets max number; unused allowance forfeited. Restricted catalog, upgrades expand quantity/design/class capped Class 3. Baseline delay three turns, reducible by research. Any map edge, not interior, no enemy notification, arrive own turn and act immediately, normal detection. Independent new squad with selected leader and manual/AI status; not added to existing squads.
 
-## Confirmed pilot injury and recovery
-- Injured pilots receive a randomly determined recovery duration measured in campaign turns.
-- Injured pilots cannot deploy until recovered.
-- Upgrades reduce the maximum possible recovery duration.
-- Keep injury management simple, without requiring injury severity categories or deployment penalties for injured pilots.
-- Exact injury triggers, recovery duration ranges, upgrade effects and recovery costs remain open.
+## Endgame and narrative transition
 
-## Confirmed research management
-- Internal research has three separate branches: Mechs, Intel and Management.
-- One project may be active per branch at a time, allowing three concurrent projects.
-- Research often costs credits; projects may complete instantly or require several campaign turns.
-- Research progresses even when the player skips a contract.
-- Some research projects require deploying a prototype mech, after which the player chooses one of two possible variants.
-- Exact branch contents, costs, durations, prototype testing requirements, consequences of prototype loss and permanence of variant choices remain open.
-
-## Confirmed research exclusivity
-- Mutually exclusive research choices are rare; most research is non-exclusive.
-- Exclusive choices primarily occur through prototype mech variant selection, with occasional exceptions possible elsewhere.
-- Exact exclusive projects and variant choices remain open.
-
-## Confirmed campaign resources
-- Credits are the sole general-purpose campaign currency.
-- Recovered technology is tracked as progress toward specific unlock requirements, not as spendable currency.
-- Mech inventory, persistent pilots, reputation and research progress remain separately tracked.
-- Do not introduce separate campaign currencies for fuel, ammunition, raw materials or research points; abstract relevant expenses into credits.
-- Tactical ammunition and ability charges remain meaningful during battles.
-
-## Confirmed contract availability
-- Standard contract offerings are randomly rolled each campaign turn.
-- Some contracts persist across turns, including lost pilot recovery missions.
-- Upgrades can increase the number of contracts offered or allow a contract to remain available the following turn.
-- Exact offering counts, persistence conditions, retention mechanics and upgrade branch assignments remain open.
-
-## Confirmed lost pilot recovery missions
-- Consolidate all currently lost pilots into one persistent recovery mission rather than separate missions per pilot.
-- A lost pilot has a three-campaign-turn grace period; after three turns without retrieval, the pilot has a 50% chance of becoming permanently lost each campaign turn.
-- Permanently lost pilots are no longer recoverable.
-- Track elapsed time separately for each lost pilot.
-- Exact turn-processing order, rescue objectives, placement and partial recovery mechanics remain open.
-
-## Confirmed deployment organization
-- The overall deployment limit is the only restriction on squad size and squad count.
-- Players freely organize deployed mechs into squads, including single-mech squads and mixed-class compositions, and assign squad leaders.
-- Players may designate squads as AI-controlled or manually controlled before deployment.
-- At least one squad must start under player control, consistent with the existing tactical manual-control requirement.
-
-## Confirmed deployment placement
-- Fixed initial deployment is the norm to keep setup simple.
-- Initial spawn locations depend on mission type.
-- Players can choose tactical reinforcement arrival locations.
-- Exact spawn generation, eligible reinforcement arrival locations and placement restrictions remain open.
-
-## Confirmed off-map support
-- Off-map support capabilities vary substantially by faction.
-- Off-map support is very limited, and most capabilities must be unlocked.
-- Do not assume a universal support catalog or equivalent capabilities across factions.
-- Exact support types, unlock requirements, usage limits, costs and mission availability remain open.
-
-## Confirmed faction scope
-- The setting contains at most eight factions; three playable starting factions are planned for the initial scope, with a fourth deferred.
-- Develop faction identities individually.
-- Exact faction identities, political relationships and playable faction selection remain open.
+- Single dedicated research unlock enables optional initiation; no compulsory broad research prerequisites, minimum force/rep/time or automatic start. Player can rush it. Permanent irreversible commitment.
+- Two paths: overthrow local TMC or support it by eliminating opposition. Knights Fortuna rebel-only; Privateers and SDI both eligible.
+- Preset branching mission tree, roughly three missions per run as provisional scope. Existing contract interface, unique narrative briefings, branch by player decisions and mission outcomes. Partial failure may lead to harder authored variant; fixed enemy compositions regardless of player progression, strength or rep. Minimum success threshold per mission; some partial acceptable, failure immediate campaign defeat, no normal retries.
+- Ordinary contracts unavailable and no skip; management/research/training/recruitment/repairs/recurring expenses continue between missions. Only mission completion advances turns. Modest predetermined rewards, normal costs and all four intelligence categories.
+- Definitive victory/defeat, no postgame. Epilogue and campaign statistics (outcome, turns, contracts by outcome, credits earned/spent, enemies destroyed, friendly losses, personnel casualties). One ending canonical or mostly canonical for future narrative campaign; exact ending undecided.
 
 ## Faction 1 — The Magnate Confederacy (TMC)
-- Interstellar corporate confederacy founded and funded by the galaxy's largest corporations to keep interstellar communication safe, stable and profitable.
-- Its mandate includes enforcing standards, policing, maintaining interstellar contact and shipping, and mediating corporate conflicts that threaten stability.
-- In the game's solar system, TMC has deteriorated into an aristocracy.
-- Local TMC recently repelled a large-scale invasion.
-- Retooling for large-scale combat operations (LSCO) and growing incompetence have contributed to local systemic instability.
-- TMC is not a playable starting faction but issues contracts.
-- Every other faction must have a defined stance toward TMC.
-- TMC fields solid, cost-efficient mechs and relies heavily on artillery.
-- Its doctrine is inflexible and inefficient at deploying and fighting small forces.
-- Highly specialized squads can leave TMC vulnerable in chaotic situations.
-- Exact mech catalog, doctrine parameters, contract preferences, political structure details, invasion origin and individual faction relationships remain open.
+
+- Nonplayable contract issuer. Interstellar corporate confederacy founded/funded by galaxy's largest corporations to keep communications, shipping and commerce safe, stable and profitable; standards, policing, mediation of corporate conflicts.
+- Local TMC deteriorated into aristocracy, recently repelled large-scale invasion; retooling for large-scale combat operations and growing incompetence contributed to instability. Every other faction has defined stance toward TMC.
+- Solid cost-efficient mechs, heavy artillery, inflexible and inefficient at deploying small forces, highly specialized squads vulnerable in chaotic engagements. Exact catalog and doctrine numbers deferred.
 
 ## Faction 2 — Knights Fortuna
-- First playable faction and potential primary development focus; some of its mech designs already exist in the game.
-- Openly anti-corporate rebellious faction founded by former TMC special forces; Knights Fortuna is not a corporation.
-- Specializes in smaller mech classes and intelligence.
-- Led by the romantic Lady Gawain, who fights for independence from TMC and all corporate overlords.
-- Lady Gawain personally pilots Lancer mechs; this is primarily lore, with a possible direct appearance as an endgame opponent.
-- Anti-corporate ideology puts Knights Fortuna at odds with nearly all other factions.
-- Knights Fortuna cannot lease external mech designs or purchase mechs from other factions.
-- Knights Fortuna can develop its own larger mechs and acquire enemy designs through battlefield recovery.
-- Its faction mech research primarily focuses on rearming noncombat mech platforms.
-- Internally developed larger mechs should generally be inferior conventional combat platforms or highly specialized designs, potentially with unique abilities such as covert underwater traversal.
-- High-quality conventional combat mechs must primarily be obtained through enemy recovery.
-- Class 2 Knights Fortuna mechs often sacrifice survivability and are relatively inexpensive losses if unrecovered.
-- Knights Fortuna pilots and doctrine generally accept tactical risks but favor ejection when necessary.
-- Knights Fortuna offers optional basic SERE (Survival, Evasion, Resistance and Escape) training to all recruits from the lowest pilot ranks, improving the odds of pilots returning and consuming one of the ten maximum skill/certification slots.
-- Intelligence is a defining strength in both campaign and tactical gameplay: better starting contract intelligence, earlier advanced Intel research, specialized reconnaissance mechs and sensors, off-map reconnaissance support, and improved battlefield assessment through pilot training.
-- Electronic warfare (EWAR) is a secondary capability, not a major faction strength.
-- Exact acquisition rules, recovery thresholds, mech catalog, ejection thresholds, SERE effects, training catalog, research projects and support limits remain open.
 
-### Knights Fortuna starting scenario and progression
-- Starts without Class 3 mechs; an early Class 3 unlock is available but is not a substantial combat upgrade.
-- All faction Class 2 unlocks are top-of-the-line designs.
-- Higher-class internal designs are improvised, retooled civilian mechs, potentially with unique capabilities.
-- Building a competent pilot pool and supporting upgrades is generally a better early investment, but research priorities remain the player's choice.
-- Covert reinforcement capability is unlocked early in a minimal initial state.
-- Exact starting roster, credits, research costs and initial reinforcement capacity remain open.
-
-### Knights Fortuna off-map support
-- When calling covert reinforcements, the player selects available reserve pilots and mechs from a restricted reinforcement design catalog; upgrades expand eligible designs. Normal deployment eligibility does not automatically confer reinforcement eligibility.
-- Covert reinforcements are the faction's defining support ability. Upgrades increase reinforcement quantity and eligible mech class, capped at Class 3. Existing battlefield capacity and selectable arrival rules apply.
-- Drone-delivered resupply drops provide ammunition and light repairs.
-- Limited map-wide EWAR affects all entities, including friendly forces; most faction EWAR capabilities are mounted on mechs.
-- A callable scout drone has limited energy and can be shot down.
-- Exact unlocks, charges, arrival restrictions, repair amounts, EWAR effects and drone statistics remain open.
-
-## Confirmed reinforcement arrival rules
-- Reinforcements are exceptional rather than typical and may occur as mission events.
-- In most cases the player receives advance announcements of reinforcement arrival locations and estimated forces; Intel upgrades improve estimate precision.
-- Ordinary reinforcements arrive and must wait a turn before acting.
-- Knights Fortuna covert reinforcements are announced and initially have a three-turn arrival delay.
-- Knights Fortuna covert reinforcements may deploy from any map edge, never the battlefield interior.
-- Knights Fortuna covert reinforcements arrive on their own turn and may act that same turn.
-- Exact turn timing, ordinary reinforcement delays, announcement visibility to opposing teams and edge placement restrictions remain open.
-
-## Contract specialization
-- Starting faction specialization does not bias mission-type offer frequency.
-- Mission-type offer frequency develops through the player's contract choices and resulting mission-type reputation.
-- Players may deliberately pursue mission types outside their faction's natural military strengths, including combat-focused Knights Fortuna campaigns.
-- Existing faction relationship rules remain applicable to contract issuers.
-
-### Knights Fortuna economy and endgame
-- Knights Fortuna follows standard economic rules without inherent economic modifiers.
-- Cheaper pilot recruitment and training are potential balancing adjustments only if playtesting demonstrates a need due to the faction's larger pilot pool requirements.
-- Knights Fortuna may only choose the rebellion endgame path; the pro-TMC path is unavailable.
+- First playable and primary development focus. Anti-corporate rebels founded by former TMC special forces; not a corporation. Romantic Lady Gawain fights for independence from TMC/all corporate overlords, personally pilots Lancers; possible endgame appearance. At odds with nearly all other factions.
+- Small classes/intelligence strengths, cannot lease or buy external mechs. Internal larger designs rearmed noncombat platforms, inferior conventional or highly specialized (e.g. covert underwater traversal possible); quality conventional designs mainly enemy recovery. Class 2 often sacrifices survivability, relatively inexpensive losses. All faction Class 2 unlocks top-of-line. Starts no Class 3; early Class 3 unlock not major combat upgrade. Competent pilot pool/upgrades often better early investment, player's choice.
+- Risk-taking but favor ejection. Optional basic SERE training available from lowest rank (one qualification slot, normal capacity rules); improves return/survival. Campaign/tactical intel strengths: better starting intel, early advanced Intelligence research, specialized recon mechs/sensors and pilot assessment training. Secondary EWAR.
+- Off-map defining covert reinforcements, minimal early unlock, see general rules. Drone resupply ammo/light repairs; limited map-wide EWAR affects all entities including friendly (most EWAR mech-mounted); callable shootable scout drone limited energy.
+- Standard economy; cheaper pilot recruitment/training only if later balance warrants. Rebel-only endgame.
 
 ## Faction 3 — Reinhard's Privateers
-- Second playable faction.
-- Pirate organization that grew during the greater system-wide war.
-- Previously performed favors for TMC and now seeks legitimacy.
-- Both endgame paths are available: officially support TMC or overthrow it, at the player's choice.
-- Named after faction leader Reinhard.
-- Specializes in highly specialized Class 3 mechs with surprising and varied abilities.
-- Features unique mech designs with an aggressive, reckless design philosophy.
-- Intended to be the least serious faction in terms of mech design.
-- Starts with access to one understated, general-purpose Class 3 mech.
-- Better, less eccentric combat platforms must be procured through leasing or battlefield capture.
-- Pilots are more willing to continue fighting in severely damaged mechs rather than eject only in close engagements against similarly compromised enemies; otherwise normal survival considerations apply. Decisions use available battlefield assessments rather than hidden enemy state.
-- Battlefield recovery and salvage, field engineering, and demolition are defining faction strengths. Exact recovery bonuses, engineering capabilities, demolition mechanics and associated research and training remain open.
-- Leadership details, procurement, doctrine, training, support, economy and exact mech catalog remain open.
 
-### Reinhard's Privateers — provisional mech concepts
-- Candidate Class 2 concept: oversized cone-firing scatter cannon effective against multiple Class 2 or smaller targets; lacks passive radar detectors.
-- Candidate Silent Running mode: toggleable silent movement, reduced maximum AP, half radar signature and +1 energy generation.
-- These are provisional concepts, not committed mech designs or starting loadouts. Names, exact designs and numerical details are deferred until catalog development.
-
-### Reinhard's Privateers — Economy
-- Standard economic rules apply; no inherent faction-specific economic modifiers.
-
-### Reinhard's Privateers — Battlefield recovery
-- Recovery upgrade paths include salvage efficiency (usable recovery in worse condition), technology extraction (more research progress), rapid battlefield retrieval, and refurbishment (reduced restoration costs and downtime).
-- The starting general-purpose Class 3 mech has mech retrieval as its special ability.
-- Exact upgrade values, retrieval mechanics and starting mech design remain open.
-
-### Reinhard's Privateers — Field engineering
-- Battlefield repairs can fully restore damaged or completely disabled components.
-- Repair capacity is finite; indefinite repairs are not possible.
-- Exact repair allocation, costs, delivery methods, training effects and campaign repair benefits remain open.
-
-### Reinhard's Privateers — Off-map support and intelligence
-- Weak intelligence gathering is a faction weakness, making effective placement of wide-area bombardment difficult.
-- One-time heavy bombardment with wide area of effect, potential fires and residual pockets of smoke.
-- Similar wide-area smoke-only bombardment.
-- Callable swarm of fast remotely operated Class 1 quadrupeds resembling powder kegs, capable of self-destruction.
-- Exact support unlocks, smoke and swarm availability, damage, control mechanics and deployment limits remain open.
+- Second playable, pirate faction grew in greater system war, did favors for TMC and seeks legitimacy; named for Reinhard. Both endgames. Aggressive reckless eccentric design philosophy, specialized Class 3 with surprising varied abilities. Starts one understated general-purpose Class 3 with retrieval ability; better less eccentric conventional platforms from leases/capture.
+- Pilots delay ejection in close engagements against similarly compromised enemies only, otherwise standard survival assessment. Defining strengths battlefield salvage/recovery, field engineering and demolition. Upgrades salvage efficiency (usable worse condition), technology extraction, rapid retrieval, refurbishment (lower restoration cost; all funded repairs still one turn). Field engineering fully restores damaged/disabled components with finite capacity.
+- Weak intel makes bombardment harder to place. One-time wide-area heavy bombardment may start fires and leave smoke pockets; similar smoke-only bombardment. Swarm fast remote Class 1 explosive quadrupeds.
+- Provisional concepts only: Class 2 oversized cone scatter cannon against multiple Class 2 or smaller, lacks passive radar detector; Silent Running toggle silent movement, reduced max AP, half radar signature, +1 energy generation. Names/designs/stats not locked.
+- Standard economy.
 
 ## Faction 4 — Stability Defense Inc. (SDI)
-- Third and final playable starting faction for the initial scope.
-- Paramilitary secretly established by local TMC to develop electronic warfare (EWAR) technology while preserving plausible deniability if investigated by the greater TMC outside the solar system.
-- Greater TMC forbids EWAR technology, including within its own forces.
-- Secretly works for local TMC.
-- Generally scrappy and technologically underdeveloped except for exceptionally strong EWAR.
-- Leadership, mech class specialization, procurement, training, support, economy and endgame options remain open.
 
-## Current gameplay
+- Third/final initial playable. Secretly established by local TMC as nominally independent paramilitary to develop EWAR forbidden by greater TMC even internally, plausible deniability against outside-system investigation. Scrappy underdeveloped except exceptionally strong EWAR.
+- Generalist mediocre conventional mechs, EWAR across classes, no class specialization. Sensor, communications, targeting, energy, countermeasure and deception capabilities; many effects affect friendly as well as enemy.
+- Wheeled vehicles (fast predictable exposed routes) and extremely fragile Class 1 human infantry fireteams. Reuse modular limbs/modules named for member roles/equipment, not separate individual soldier entities. Deploy from carrier vehicle/mech, independent after deploy, reboard and redeploy; slot exemption as above. Persistent infantry personnel management deferred/unresolved.
+- Off-map electronic blackout temporary battlefield-wide sensor disruption, comms jamming, electronic deception, energy interference, countermeasure support and conventional attack helicopter (no energy generation). Conventional artillery more accurate/less destructive than Privateers, potentially more uses; details open.
+- Cannot lease TMC designs. More TMC contract offers and higher payment from TMC (issuer frequency, not mission-type bias). Otherwise standard economy; both endgames.
+
+## Faction 5 — Vector Electronics (VE)
+
+- Nonplayable founding TMC corporation, once respectable now seedy revenue streams, advanced electronics/radar and technology supplier to TMC. Benefits from local instability/incompetence generating demand, opportunistically supportive. Occasional covert contracts against TMC; surveillance/recovery less frequent.
+- Expensive advanced designs, no class specialization; tech demonstrators not necessarily optimized for combat, components particularly good radar (future customization). Often energy weapons, high generation, long-range precision direct fire and guided missiles exploit radar without visual. Cautious skirmishers withdraw early, reposition/reengage. Poor armor relative cost, vulnerable EWAR/close sustained combat; some designs specific EWAR hardening/mitigation. No offensive prohibited EWAR.
+- Satellite Comms: entire terrain knowledge, temporarily reveal enemy Class 4+ (terrain reveal persistence detail open). Guided Missile Strike: precision designated contact. Burn Through: temporarily mitigate team-wide EWAR. Signals Intel: reveal location of one random enemy squad leader actively sharing intel for one turn.
+
+## Faction 6 — Sherman Metallurgical (SM)
+
+- Nonplayable old-money metals processing, founding TMC corporation. Openly criticizes local aristocracy/incompetence and ignores authority but rarely fights; stability means profit, supports original institution.
+- Heavy armor, mostly Class 3+ some Class 2, ballistic weapons, slow deliberate advance; movement a commitment. Team-level ammo/logistics assessment advance/hold/withdraw, ammunition timer, disruptable resupply. Moderately armored logistics vehicles often wheeled; non-wheeled option. Expensive deployment, relatively cheap repairs.
+- Relief Column: announced convoy of wheeled vehicles scaled to starting force, two resupply to one escort. Artillery Support: conventional identical SDI, explosive/smoke. Resupply Station: stationary destructible entity at map edge or military base tile, resupplies individual mechs and vehicles. Emergency Recovery: dedicated physical recovery vehicle; all classes recoverable, class difference central to penalty, specialist much less penalty.
+
+## Faction 7 — Biological Weapons (BW)
+
+- Nonplayable, never issues contracts. Mostly biological bioengineered alien bugs introduced by invading army, keep growing after invasion repelled; new TMC concern, elimination/root-out contracts. Reuse mission structures/AI with different choices.
+- Aggressive close-range swarm/flank numerical advantage, sacrifice small organisms preserve large, few specialists. Standard cap for Class 2+, frequent spawning from map edges/nests/specialized mobile organisms depending mission. Class 1 exempt, never radar, limited lifespan and performance benchmarking required.
+- Energy metabolism, most attacks unlimited ammo, specialized finite biological ammo/spawn capacity. Most cannot repair, few regenerate. Entirely EWAR immune, lower radar signature relative size, Class 1 none. Bite and acid spit degrade armor like Lancer HE; no artillery. Superior off-road movement, little/no road benefit. No salvage/research/components/inventory.
+
+## Saves, content and modding
+
+- One local campaign, autosave entering management and one manual save slot, both export/import; no midbattle saving. Abandon battle returns last save, changes since save discarded, not a mission failure.
+- New campaign clears both slots after confirmation and export opportunity. Import another campaign validates first, asks confirmation and gives export opportunity/cancel, clears both, imported as manual and autosave on management entry. Reject corrupt/incompatible without overwrite, clear explanation. Versioned format; backward compatibility not required during development, migration deferred to stable release.
+- Official content primarily CSV, bundled with standalone offline game. Import/export mechs, limbs, modules, factions and supporting relationships/templates; players can edit/replace official CSVs or use separate custom content directory. Custom additions and matching-ID overrides supported. Same loader/validator. Stable IDs and schema versioning; exact schema, override order and pack dependency resolution to determine during implementation.
+- Python implements mechanics; CSV exposes existing programmed capabilities wherever practical (weapons, sensors, mobility, equipment, support, faction bonuses, AI doctrine). New mechanics still require programming. No faction/design hardcoding where reusable capabilities suffice.
+- Save snapshot of loaded validated content definitions at campaign start, exported with save; subsequent CSV edits/removal/official updates do not alter existing campaign. New campaigns use currently loaded content. Snapshot does not freeze executable mechanics; code compatibility governed by save version.
+- Custom playable/nonplayable factions can define identity/lore, starting roster/credits/inventory/capacities, design/research/access, relations, contract preferences, AI doctrine/squad templates, bonuses, support and existing endgame eligibility. Same structures official/custom; new programmed mechanics and wholly new authored endgame narrative out of initial mod scope.
+- Invalid custom pack rejected in entirety; valid content continues; dependent packs validated to avoid broken references. Readable errors with filename, row, field and reason. Official invalid-content fallback and precise packaging layout not finalized. Standalone offline distribution with bundled CSVs, no server/Excel requirement; Windows packaging method to verify.
+
+## Development roadmap
+
+1. Tactical foundation stabilization.
+2. CSV catalogs/import/export and modding.
+3. Standard missions/objectives.
+4. Persistent campaign management.
+5. Personnel progression.
+6. Research, intelligence and procurement.
+7. Faction and catalog expansion.
+8. Branching endgame.
+9. Balance, performance, verification and polish.
+10. Optional full mech customization.
+
+Prioritize a playable Knights Fortuna campaign loop before broad faction expansion. Phases can overlap for dependencies; implement first Raid/Assault integration before all mission types are finished. See TODO.md for actionable backlog.
+
+## Open implementation and balancing decisions
+
+Detailed mech/component designs and names, starting roster/cost numbers, exact thresholds and formulas, all project/skill/trait catalogs, mission variants and support charges, specific AI doctrine values, detailed schemas/load precedence and exact endgame content remain open. Provisional examples are not fixed content. No difficulty setting; faction, reputation and player choices shape difficulty. Future narrative campaign and fourth playable faction outside initial scope.
+
+## Current gameplay (existing tactical baseline; not intended rules)
 - Mechs have modular hulls, helms, legs, weapons and equipment; damage, ammunition, AP, MP, energy and role readiness affect effectiveness.
 - Teams contain squads with leaders. Manual control and delegated AI coexist; at least one surviving friendly squad remains manual. Explicit player orders are retained.
 - Procedural terrain includes roads, bridges, tunnels, rivers, mountains, forests, settlements and bases. Coordinates are [x,y]; map storage is [y][x].
@@ -398,9 +232,10 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - radar.py / artillery.py / effects.py: sensing, indirect fire and terrain effects.
 - raid.py / missions.py / objectives.py: mission setup, objectives and support requests.
 - commands/ / ui/: command handling and terminal presentation.
-- tests/: regression tests; scripts.benchmark_maps: map profiling.
+- campaign.py / ui/menu.py: strategic prototype, deployment menu and versioned JSON persistence; tactical handoff not yet implemented in reviewed source.
+- tests/: regression tests; scripts.benchmark_maps and scripts.benchmark_presence: profiling.
 
-## Proposed design guardrails (subject to user confirmation)
+## Engineering guardrails (implementation guidance)
 - AI decisions should use observed or legitimately shared information, not hidden live enemy state.
 - Debug overlays should not change simulation decisions or intelligence.
 - Preserve player control, distinct mech roles, meaningful terrain and resource constraints.
@@ -409,8 +244,7 @@ A terminal-based, turn-based mech tactics game emphasizing terrain, incomplete i
 - Use deterministic seeded tests for simulation changes; profile before expanding map sizes.
 - Record new confirmed design decisions here and actionable work in TODO.md.
 
-## Future scope, not yet specified
-Campaign implementation, persistence, pilot progression, faction doctrine, recovery/capture and broader mission types are unfinished. Detailed rules and priorities require user confirmation; do not infer them from this document.
 
 ## Verification
-Run `python -m unittest discover -s tests` and, for scaling changes, `python -m scripts.benchmark_maps --sizes 100 200 300`. This document is based on static inspection, not a fresh test run.
+
+Run `python -m unittest discover -s tests` and, for scaling changes, `python -m scripts.benchmark_maps --sizes 100 200 300` and presence benchmarks. The existing implementation summary is based on static source review, not a fresh test run. This consolidation changes documentation only.
