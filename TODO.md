@@ -1,8 +1,27 @@
 # ASCII Mech Game — Development backlog
 
+## Codex handoff — debug fog verification (2026-12-03)
+
+- [x] Verified that the local implementation separates the `f` display override from team terrain knowledge. The `v` control still uses its own unseen-unit reveal flag.
+- [x] Ran the full automated baseline. All 323 tests passed, including debug terrain reveal regression coverage.
+- [ ] Add a seeded comparison of AI decisions, presence scores, and routes with debug fog on and off. Cover scenario-granted terrain knowledge and verify that terrain-only reveal leaves unseen units hidden.
+
+See [NEXT_SESSION.md](NEXT_SESSION.md#current-handoff) for remaining contact-integrity work. The AI ambush development objectives are tracked under Phase 1.
+
 Living implementation backlog. DESIGN.md defines intended game rules; README.md documents current playable behavior. This file tracks implementation, defects, verification and dependencies. The ten phases below reflect the agreed roadmap; ordering within phases is a proposed implementation sequence. Phases may overlap when dependencies warrant it.
 
 Status: [ ] outstanding or unverified. [x] implemented or verified as stated. The tactical game is playable and the strategic campaign remains a separate prototype.
+
+## Development log — 2026-12-02 session
+
+Completed documentation and planning:
+- [x] Reorganized TODO.md into the ten-phase roadmap (11d335d).
+- [x] Consolidated confirmed design decisions in DESIGN.md (f15e591).
+- [x] Completed initial tactical AI source audit and recorded findings (edce932).
+- [x] Defined information-integrity implementation sequence and initial debug-visibility acceptance criteria.
+- [x] Run the full automated suite, including seeded regression coverage.
+- [ ] Complete interactive seeded Raid playthroughs.
+- [ ] Implement information-integrity corrections; no gameplay changes were made in this session.
 
 ## Immediate priorities
 - [x] Consolidate confirmed design decisions in DESIGN.md. Clarified that basic SERE requires a free qualification slot under the standard capacity rules. The full unittest suite ran and all 323 tests passed.
@@ -57,6 +76,15 @@ No gameplay changes made in the audit. Findings are source-level unless specific
 - [ ] Reconcile explosion terrain-effect TODO with existing payload/effects behavior.
 - [ ] Implement direct-fire area weapons when suitable content is authored.
 - [ ] Implement shared communications/EWAR, deployable entities and specialized movement as required by Phase 7; avoid delaying the first campaign loop for faction-specific features.
+
+### AI ambush development
+Existing staging and linked ambush infrastructure should be extended, not replaced. Proposed development objectives; exact behavior and doctrine remain open.
+- [ ] Improve ambush site selection using legitimately known terrain, presence estimates and reachable concealed positions.
+- [ ] Develop concealment, radar discipline and detection avoidance.
+- [ ] Expand coordinated multi-squad ambush assembly, engagement timing and target prioritization.
+- [ ] Develop abort/relocation when compromised and post-engagement pursuit, withdrawal or regrouping.
+- [ ] Expose faction-specific ambush doctrine through reusable parameters.
+- [ ] Add seeded regression scenarios for single/linked ambushes, order conflicts, contact loss, compromised positions and information integrity; verify no hidden enemy data influences decisions.
 
 Exit criterion: existing scenarios remain playable, critical tactical correctness issues are resolved, and regression tests cover the shared systems needed by the first campaign mission.
 
