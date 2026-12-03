@@ -11,6 +11,24 @@ Status: [ ] outstanding or unverified; [x] implemented (not necessarily freshly 
 - [ ] Generalize mission setup and result evaluation, then connect one Raid or Assault contract to the campaign (Phases 3–4).
 - [ ] Reach a repeatable, saveable Knights Fortuna campaign loop before expanding factions or content.
 
+## Phase 1 audit findings — source review of f15e591
+
+Verification blocker: full repository checkout is unavailable in the current execution environment (GitHub DNS/network blocked); 24 test modules found, but no full-suite results, fresh benchmarks or seeded interactive playthroughs. No existing push workflow run for reviewed commit. Two isolated reproductions of extracted radar logic succeeded; these are not repository-suite tests. Keep baseline tasks open.
+
+Prioritized source findings:
+- [ ] P0 — Separate rendering-only fog/debug flags from legitimate team terrain knowledge. Current debug toggle affects presence, recon, formation routing and coordination.
+- [ ] P0 — Establish observation-based contact interfaces for AI force estimation, movement, targeting/armor/condition, and support/coordination. Remove hidden live position fallbacks and unauthorized state reads; test low-quality and lost contacts.
+- [ ] P0 — Prevent unobserved destruction/removal from cancelling artillery requests or shots; use last-known position and observable confirmation or expiry.
+- [ ] P1 — Separate latest radar position fix from strongest classification/return quality; weaker new fixes currently leave stale coordinates. Add regressions for both isolated reproductions.
+- [ ] P1 — Reconcile team objective allocation and order precedence. Independently picking highest-rated squad can overload it; reassignment filters local-only goals despite preservation comment. Test recall, reinforcement, explicit orders, and emergency responses.
+- [ ] P1 — Extend existing staging/combined attack/linked ambush planner for agreed superior-force concentration and outmatched skirmish/withdrawal doctrine.
+- [ ] P2 — Reproduce search selection across rivers and inaccessible regions; consider route-aware scoring without costly per-region full paths.
+- [ ] Verify existing automatic squad leader succession after destruction, ejection and extraction; it is already implemented in refresh/removal paths. Squad qualification effects and temporary comms leadership remain future work.
+- [ ] Generalize existing Raid completion: current implementation requires extraction or clearing enemy after occupation; agreed objective success independent of force survival. Preserve universal battle termination and implement opposing-side semantics for allied forces.
+- [ ] Audit ejection suggestions separately from actual outcomes: outcome probability may legitimately depend on real local threats, but player/AI decision guidance must not disclose unseen enemies.
+
+No gameplay changes made in the audit. Findings are source-level unless specifically marked as isolated reproductions; runtime impact/priority must be validated with the full suite and seeded matches.
+
 ## Phase 1 — Tactical combat foundation
 
 ### Baseline and correctness
@@ -31,7 +49,7 @@ Status: [ ] outstanding or unverified; [x] implemented (not necessarily freshly 
 - [ ] Implement coordinated concentration against superior enemy forces and skirmish/withdrawal behavior when substantially outmatched.
 - [ ] Continue extracting specialized systems from ai.py where useful; expose reusable doctrine parameters.
 - [ ] Generalize battle termination by opposing side, including allied AI forces and disabled occupied mechs; keep mission success separate.
-- [ ] Enforce active mech limits, extraction edges, and automatic squad leadership succession.
+- [ ] Enforce active mech limits and extraction edges; verify existing automatic squad leadership succession and extend as needed.
 - [ ] Implement physical abandoned-mech recovery, towing/capture and extraction; reconcile ownership and field control.
 - [ ] Implement battlefield resupply and field repair foundations.
 - [ ] Reconcile explosion terrain-effect TODO with existing payload/effects behavior.
