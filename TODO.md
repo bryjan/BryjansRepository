@@ -23,9 +23,18 @@ Completed documentation and planning:
 - [ ] Complete interactive seeded Raid playthroughs.
 - [ ] Implement information-integrity corrections; no gameplay changes were made in this session.
 
+## Session checkpoint — 2026-12-03
+
+- [x] Recorded Codex verification of display-only debug fog and the 323-test baseline; radar recency, artillery last-reported targeting and team goal distribution are recorded as completed in the audit below.
+- [x] Confirmed AI ambush development is tracked explicitly in Phase 1; retain existing linked ambush infrastructure.
+- [ ] Next: complete observation-based AI contact integrity, then verify debug-on/off equivalence and hidden destruction handling. Follow with order precedence, coordinated concentration/outmatched behavior and ambush development before broader campaign work.
+- [ ] Interactive seeded Raid runs and fresh performance benchmarks remain outstanding. The recorded test run has not been independently repeated in this documentation session.
+
 ## Immediate priorities
 - [x] Consolidate confirmed design decisions in DESIGN.md. Clarified that basic SERE requires a free qualification slot under the standard capacity rules. The full unittest suite ran and all 323 tests passed.
-- [ ] Establish a verified tactical baseline (Phase 1). See the [current handoff](NEXT_SESSION.md#current-handoff) for the next P0 task and recorded test coverage.
+- [ ] Finish Phase 1 P0 observation-based contact integrity; verify debug-on/off simulation equivalence, radar evidence and hidden destruction handling. See the [current handoff](NEXT_SESSION.md#current-handoff).
+- [ ] Validate order precedence, coordinated concentration and outmatched behavior; develop AI ambushes on the same observation-based foundation.
+- [ ] Complete seeded interactive Raid validation, search/routing checks and fresh performance benchmarks.
 - [ ] Migrate existing catalog to CSV without changing gameplay (Phase 2).
 - [ ] Generalize mission setup and result evaluation, then connect one Raid or Assault contract to the campaign (Phases 3–4).
 - [ ] Reach a repeatable, saveable Knights Fortuna campaign loop before expanding factions or content.
@@ -78,7 +87,7 @@ No gameplay changes made in the audit. Findings are source-level unless specific
 - [ ] Implement shared communications/EWAR, deployable entities and specialized movement as required by Phase 7; avoid delaying the first campaign loop for faction-specific features.
 
 ### AI ambush development
-Existing staging and linked ambush infrastructure should be extended, not replaced. Proposed development objectives; exact behavior and doctrine remain open.
+Existing staging and linked ambush infrastructure should be extended, not replaced. Prioritize after P0 observation integrity and alongside coordinated attack/order-precedence work. Proposed development objectives; exact behavior and doctrine remain open.
 - [ ] Improve ambush site selection using legitimately known terrain, presence estimates and reachable concealed positions.
 - [ ] Develop concealment, radar discipline and detection avoidance.
 - [ ] Expand coordinated multi-squad ambush assembly, engagement timing and target prioritization.
