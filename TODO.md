@@ -1,5 +1,24 @@
 # ASCII Mech Game — Development backlog
 
+## Codex handoff — next task: remaining fog-of-war information leak (2026-12-03)
+
+Fresh inspection of GitHub master confirms that unseen-unit reveal already has a separate debug flag; do not redo that fix. The remaining issue is specifically the debug map menu's `f` (fog-of-war) toggle, which changes legitimate team terrain knowledge.
+
+Evidence on reviewed master:
+- `mechgame/teams.py:19–20`: `debug_reveal_all` and `show_all_terrain` already exist.
+- `mechgame/commands/navigation.py:56,83`: fog display state and toggle use `show_all_terrain`; `v` uses `debug_reveal_all`.
+- `mechgame/formation.py:20`: route planning consumes `show_all_terrain`.
+- `mechgame/presence.py:49,138,142,192,203,211`: presence propagation, caching and search consume `show_all_terrain`.
+- `mechgame/ui/tactical.py:383`: terrain rendering respects both existing flags.
+
+- [ ] Check local branch, uncommitted changes and recent history first; the fix may already exist locally. Run the full baseline suite (`python -m unittest discover -s tests`) and record results.
+- [ ] If still present, introduce a rendering-only terrain override for `f`; preserve `show_all_terrain` for legitimate terrain knowledge and existing `v` behavior. Audit all consumers, including recon and coordination.
+- [ ] Add regression coverage: identical initial state/seed with debug fog on/off must produce identical AI decisions, presence scores and planned routes; only rendering differs. Legitimately granted full terrain knowledge must still affect planning. Verify the terrain-only toggle does not reveal unseen units.
+- [ ] Run full suite again, record results and update this backlog. If already fixed locally, verify and document rather than duplicate implementation.
+
+After verification, continue with radar contact recency/classification and hidden live-state reads, then artillery contact loss, order precedence, coordination and ambush development. This handoff is based on source inspection only; no gameplay changes or full-suite execution were made in the design chat.
+
+
 Living implementation backlog. DESIGN.md defines intended game rules; README.md documents current playable behavior. This file tracks implementation, defects, verification and dependencies. The ten phases below reflect the agreed roadmap; ordering within phases is a proposed implementation sequence. Phases may overlap when dependencies warrant it.
 
 Status: [ ] outstanding or unverified; [x] implemented (not necessarily freshly tested). Source review identified a playable tactical foundation and a disconnected strategic prototype. No fresh tests or benchmarks were run for this update.
