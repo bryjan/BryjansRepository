@@ -143,7 +143,7 @@ Status: consolidated confirmed high-level design for the initial replayable merc
 
 - First playable and primary development focus. Anti-corporate rebels founded by former TMC special forces; not a corporation. Romantic Lady Gawain fights for independence from TMC/all corporate overlords, personally pilots Lancers; possible endgame appearance. At odds with nearly all other factions.
 - Small classes/intelligence strengths, cannot lease or buy external mechs. Internal larger designs rearmed noncombat platforms, inferior conventional or highly specialized (e.g. covert underwater traversal possible); quality conventional designs mainly enemy recovery. Class 2 often sacrifices survivability, relatively inexpensive losses. All faction Class 2 unlocks top-of-line. Starts no Class 3; early Class 3 unlock not major combat upgrade. Competent pilot pool/upgrades often better early investment, player's choice.
-- Risk-taking but favor ejection. Optional basic SERE training available from lowest rank (one qualification slot, normal capacity rules); improves return/survival. Campaign/tactical intel strengths: better starting intel, early advanced Intelligence research, specialized recon mechs/sensors and pilot assessment training. Secondary EWAR.
+- Risk-taking but favor ejection. Optional basic SERE training requires one free qualification slot under the normal capacity rules and improves return/survival. There is no additional rank requirement. Campaign/tactical intel strengths: better starting intel, early advanced Intelligence research, specialized recon mechs/sensors and pilot assessment training. Secondary EWAR.
 - Off-map defining covert reinforcements, minimal early unlock, see general rules. Drone resupply ammo/light repairs; limited map-wide EWAR affects all entities including friendly (most EWAR mech-mounted); callable shootable scout drone limited energy.
 - Standard economy; cheaper pilot recruitment/training only if later balance warrants. Rebel-only endgame.
 
@@ -216,11 +216,16 @@ Detailed mech/component designs and names, starting roster/cost numbers, exact t
 - Procedural terrain includes roads, bridges, tunnels, rivers, mountains, forests, settlements and bases. Coordinates are [x,y]; map storage is [y][x].
 - Visual and radar contacts, passive radar, sounds and unknown-source damage inform shared intelligence. Explored terrain is distinct from current observation.
 - Direct fire and delayed artillery support multiple payloads. Flight times use match rounds, not squad handoffs. Smoke, fire, chaff and scouting flares affect the battlefield.
-- Formation movement uses a 10-tile leader range, five-tile nearest-teammate limit and three-tile off-road minimum spacing; road columns relax minimum spacing. Waiting is free but does not advance rounds.
+- Off-road formations aim for a seven-tile leader range and three to four tiles between nearest teammates, within a ten-tile tether. AI squads widen spacing after confirmed blasts and tighten after three quiet rounds. Road columns relax minimum spacing. Waiting is free and does not advance rounds.
 - AI patrols, ambushes, attacks, retreats, reinforcement and artillery support coexist with standing orders. One reinforcement helper is requested for unfavorable or roughly equal engagements (90% force threshold); unrenewed requests expire after two rounds.
 - Presence estimates use 5x5 regions, observation snapshots, three movement steps per round, 12-round evidence lifetime, 64 evidence records per team and 0.82 per-round strength decay. Scores are suspicion, not probabilities. Normal patrols search distinct suspected regions when the team is out of combat.
 - Raid Military Base is a key integration scenario: randomized map of at least 100x100, two attacker squads and three defender squads, fixed guard and road patrols. The briefed base footprint is known. Occupy it through the enemy response, then extract survivors or eliminate opposition. Eliminating defenders before the hold completes fails the raid objective. Visual detection within 20 tiles of the base triggers persistent defender recall; radar alone does not.
 - Battles resolve when a team has no active mechs. After-action reporting includes damage, losses and objectives.
+
+Current tactical implementation details for observed groups, coordinated
+attacks, formation spacing, and separate send and receive flags are maintained
+in the [README](README.md#enemy-presence-estimates). The communications and
+EWAR section above describes the intended campaign rules.
 
 ## Architecture
 - main.py / mechgame/runner.py: entry point, scenario setup and command loop.

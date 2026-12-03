@@ -96,6 +96,16 @@ def fireMissionMenu(match, squad):
         print("This squad has no operational artillery with ammunition.")
         return
     original_pov = match.pov
+
+    def fire_from_menu(match, shooter, launcher, position):
+        # The menu previews the artillery unit, but impacts resolve against
+        # the actual active turn (including destruction of its active mech).
+        match.pov = original_pov
+        try:
+            return fire_missions.fire(match, shooter, launcher, position)
+        finally:
+            match.pov = shooter
+
     mech = units[0]
     weapon = max((w for w in mech.mechClass.gunList if w.isLauncher and w.hp > 0), key=fire_missions.ammunition)
     try:
@@ -103,7 +113,7 @@ def fireMissionMenu(match, squad):
             match.pov = mech
             radar.refresh_tracked_enemies(mech)
             try:
-                result = launcherFireMenu(match, weapon, fire_mission=fire_missions.queue)
+                result = launcherFireMenu(match, weapon, fire_mission=fire_from_menu)
             except ValueError as error:
                 print(error)
                 return

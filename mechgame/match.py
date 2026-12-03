@@ -318,6 +318,7 @@ class MatchInfo:
         affected_entities = set(affected_entities)
         for entity in self.entities:
             if entity in affected_entities:
+                entity.squad.observeExplosion(self)
                 entity.explosionAlert = True
                 entity.noteCombat("caught in an explosion")
                 entity.report(
@@ -330,6 +331,7 @@ class MatchInfo:
                 cell.pos == location for cell in entity.visibleCells
             )
             if sees_impact:
+                entity.squad.observeExplosion(self)
                 entity.explosionAlert = True
                 entity.noteCombat("saw an explosion")
                 entity.report(

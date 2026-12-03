@@ -2,6 +2,7 @@
 
 import textwrap
 
+from .. import coordination
 from ..ui import tactical as pv
 
 
@@ -11,6 +12,7 @@ def enemy_orders(match):
         if team is match.pov.team:
             continue
         lines.append(f"TEAM: {team.name}")
+        lines.extend(pv.observed_group_lines(team, match.matchRound))
         lines.extend(f"Team objective: {goal.kind} | priority {goal.priority} | {goal.message}"
                      for goal in team.currentGoals)
         for squad in team.squadsList:
@@ -25,6 +27,7 @@ def enemy_orders(match):
                 lines.extend([goal.message, f"Locations: {list(goal.locations[:4])}"])
             lines.extend([
                 f"Posture: {squad.combatPosture} | Movement: {squad.movementMode}/{squad.movementBehavior}",
+                f"Formation: {'Spread' if squad.spreadFormation else 'Tight'}",
                 f"Force: {squad.combatForce} | Effective: {squad.combatEffective} | Flee: {squad.fleeOrdered}",
                 f"Combat assessment: {squad.engagementAssessment} | Avoid: {squad.avoidContact}",
             ])
@@ -36,6 +39,10 @@ def enemy_orders(match):
             if squad.combinedAttack is not None:
                 order = squad.combinedAttack
                 lines.append(f"Combined order: {order.kind}/{order.state}; plotted targets {list(order.target_positions.values())}")
+                if order.state == "staging" and order.rally_point is not None:
+                    lines.append(f"Rally point: {order.rally_point}")
+                if coordination.waiting_for_support(match, squad):
+                    lines.append(f"Join round: {order.join_rounds[squad]} | Support by round {max(order.join_rounds.values())}")
             if squad.investigationPosition is not None:
                 lines.append(f"Investigating: {squad.investigationPosition}")
             lines.append("Units: " + "; ".join(

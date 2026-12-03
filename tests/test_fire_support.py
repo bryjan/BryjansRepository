@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from mechgame import fire_support
-from mechgame.ai import _fire_artillery_if_ordered, execute_squad_combat
+from mechgame.ai import execute_squad_combat
 from mechgame.catalog import create_mech
 from mechgame.entities import Entity, Pilot
 from mechgame.runner import Game
@@ -43,15 +43,14 @@ class FireSupportTests(unittest.TestCase):
             self.match.matchRound = turn
             self.caller.engagementAssessment = assessment
             self.artillery.squadLead.ap = 6
-            fire_support.update(self.match, self.caller)
-            self.assertIs(self.artillery.artilleryCallTarget, self.target)
             with patch("builtins.print"):
-                self.assertTrue(_fire_artillery_if_ordered(self.match, self.artillery, self.artillery.squadLead))
-            fire_support.clear_shot(self.artillery)
+                fire_support.update(self.match, self.caller)
+            self.assertEqual(self.artillery.squadLead.ap, 6 - self.weapon.apCost)
+            self.assertEqual(len(self.match.pendingImpacts), turn + 1)
         self.assertEqual(self.he.charges, 0)
         self.assertEqual(len(self.match.pendingImpacts), 3)
         fire_support.update(self.match, self.caller)
-        self.assertIsNone(self.artillery.artilleryCallTarget)
+        self.assertEqual(len(self.match.pendingImpacts), 3)
 
     def test_retreating_caller_still_requests_fire_support(self):
         self.caller.setCombatPosture("retreat")
@@ -60,7 +59,7 @@ class FireSupportTests(unittest.TestCase):
         self.caller.avoidanceTarget = (3, 10)
         with patch("builtins.print"):
             execute_squad_combat(self.match, self.caller)
-        self.assertIs(self.artillery.artilleryCallTarget, self.target)
+        self.assertEqual(len(self.match.pendingImpacts), 1)
         self.assertTrue(self.caller.avoidContact)
         self.assertEqual(self.caller.avoidanceTarget, (3, 10))
 
@@ -74,21 +73,32 @@ class FireSupportTests(unittest.TestCase):
             else:
                 self.caller.engagementAssessment = "favorable"
             fire_support.update(self.match, self.caller)
-            self.assertIsNone(self.artillery.artilleryCallTarget)
-            self.assertEqual(self.artillery.artilleryCallTurns, 0)
             self.assertTrue(self.artillery.supportRequests[0].dismissed)
 
     def test_lost_contact_uses_reported_position_instead_of_hidden_motion(self):
         fire_support.update(self.match, self.caller)
         self.caller.squadLead.directlyVisibleEnemies = []
         self.target.pos = [35, 35]
+        self.match.entities.remove(self.target)
+        self.target.destroyed = True
         self.caller.engagementAssessment = "unfavorable"
         self.match.matchRound += 1
-        fire_support.update(self.match, self.caller)
-        self.assertEqual(self.artillery.artilleryCallPosition, (20, 10))
         with patch.object(self.weapon, "launchAt", return_value=True) as launch:
-            self.assertTrue(_fire_artillery_if_ordered(self.match, self.artillery, self.artillery.squadLead))
+            fire_support.update(self.match, self.caller)
+        launch.assert_called_once()
         self.assertEqual(launch.call_args.args[1], [20, 10])
+
+    def test_spent_ap_does_not_create_a_delayed_fire_order(self):
+        mortar = self.artillery.squadLead
+        mortar.ap = 0
+        fire_support.update(self.match, self.caller)
+        self.assertEqual(self.he.charges, 3)
+        self.assertFalse(self.match.pendingImpacts)
+
+        mortar.ap = 6
+        execute_squad_combat(self.match, self.artillery)
+        self.assertEqual(self.he.charges, 3)
+        self.assertFalse(self.match.pendingImpacts)
 
     def test_manual_recipient_gets_one_warning_for_an_ongoing_call(self):
         self.artillery.playerControlled = self.artillery.playerCommandable = True
@@ -96,6 +106,8 @@ class FireSupportTests(unittest.TestCase):
             self.match.matchRound = turn
             fire_support.update(self.match, self.caller)
         self.assertEqual(len(self.artillery.supportRequests), 1)
+        self.assertEqual(self.he.charges, 3)
+        self.assertFalse(self.match.pendingImpacts)
         self.assertEqual(sum(critical and "Artillery request" in message
                              for message, critical, _ in self.artillery.reportLog), 1)
 

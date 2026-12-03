@@ -3,7 +3,7 @@ import random
 import unittest
 from unittest.mock import patch
 
-from mechgame.ai import execute_squad_movement, start_road_patrol
+from mechgame.ai import SquadGoal, execute_squad_movement, start_road_patrol
 from mechgame.catalog import create_mech
 from mechgame.entities import Entity, Pilot
 from mechgame.missions import MissionGenerator
@@ -144,6 +144,26 @@ class MatchFlowTests(unittest.TestCase):
         )
         self.assertGreaterEqual(enemy_squad.roleReadiness()["front_line"], 60)
 
+    def test_team_goal_reassignment_spreads_work_and_preserves_local_orders(self):
+        match = Game(map_size=40, window_size=9, rng=random.Random(0)).create_match()
+        team = match.teamList[1]
+        primary = team.squadsList[0]
+        reserve = Squad("Reserve", [Entity(create_mech("lancer.type_a"), Pilot("Reserve"))], "Combat")
+        reserve.team = team
+        team.squadsList.append(reserve)
+        local = SquadGoal("local_patrol", "local", "patrol", 10, ((8, 8),))
+        reserve.currentGoals = [local]
+
+        defense = match.issueTeamObjective(team, "defend", 80, (12, 12))
+        patrol = match.issueTeamObjective(team, "patrol", 40, (4, 6))
+
+        self.assertEqual(primary.currentGoal.team_goal_id, defense.goal_id)
+        self.assertEqual(reserve.currentGoal.team_goal_id, patrol.goal_id)
+        self.assertIn(local, reserve.currentGoals)
+        for goal in (defense, patrol):
+            self.assertEqual(sum(order.team_goal_id == goal.goal_id for squad in team.squadsList
+                                 for order in squad.currentGoals), 1)
+
     def test_goal_assignment_normalizes_a_single_coordinate_and_skips_empty_squads(self):
         match = Game(map_size=40, window_size=9, rng=random.Random(0)).create_match()
         team = match.teamList[1]
@@ -167,7 +187,7 @@ class MatchFlowTests(unittest.TestCase):
         self.assertNotIn(original_leader, squad.mechList)
         self.assertIs(squad.squadLead, squad.mechList[0])
 
-    def test_ai_squad_leader_advances_then_followers_hold_valid_formation(self):
+    def test_ai_squad_leader_advances_and_followers_tighten_formation(self):
         match = Game(map_size=40, window_size=9, rng=random.Random(0)).create_match()
         enemy_team = match.teamList[1]
         squad = enemy_team.squadsList[0]
@@ -186,9 +206,10 @@ class MatchFlowTests(unittest.TestCase):
         moved = execute_squad_movement(match, squad)
 
         self.assertLess(leader.pos[0], 20)
-        self.assertTrue(all(mech is leader for mech in moved))
-        self.assertLessEqual(((first_follower.pos[0] - leader.pos[0]) ** 2 + (first_follower.pos[1] - leader.pos[1]) ** 2) ** .5, 10)
-        self.assertLessEqual(((second_follower.pos[0] - leader.pos[0]) ** 2 + (second_follower.pos[1] - leader.pos[1]) ** 2) ** .5, 10)
+        self.assertIn(leader, moved)
+        self.assertTrue(any(mech is not leader for mech in moved))
+        self.assertLessEqual(math.dist(first_follower.pos, leader.pos), 7)
+        self.assertLessEqual(math.dist(second_follower.pos, leader.pos), 7)
         self.assertLess(leader.ap, leader.mechClass.apMax)
 
     def test_ai_elimination_squad_searches_toward_map_center_without_a_contact(self):

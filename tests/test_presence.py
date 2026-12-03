@@ -7,12 +7,25 @@ from unittest.mock import patch
 from mechgame.presence import PresenceMap
 from mechgame.runner import Game
 from mechgame.ai import SquadGoal
-from mechgame import recon, radar
+from mechgame import coordination, recon, radar
 from mechgame.commands.navigation import debugMapMenu
 from mechgame.ui import tactical
 
 
 class PresenceTests(unittest.TestCase):
+    def test_patrol_columns_merge_at_contact_and_split_after_separating(self):
+        presence = PresenceMap()
+        for turn, positions in enumerate(((5, 15, 28, 38), (5, 15, 26, 36), (5, 15, 28, 38))):
+            for index, x in enumerate(positions):
+                presence.record(("contact", index), (x, 10), turn, 100)
+            groups = presence.observed_groups(turn)
+            if turn == 1:
+                group, = groups
+                self.assertEqual(group.current_count, 4)
+                self.assertEqual(group.span, 31)
+            else:
+                self.assertEqual([group.current_count for group in groups], [2, 2])
+
     def setUp(self):
         self.match = Game(map_size=40, rng=random.Random(0)).create_match()
         self.team = self.match.teamList[1]
@@ -22,6 +35,30 @@ class PresenceTests(unittest.TestCase):
         for row in self.match.map[1:-1]:
             for cell in row[1:-1]:
                 cell.terrain = self.match.plains
+
+    def test_new_radar_fix_replaces_position_at_equal_or_weaker_power(self):
+        observer = self.squad.squadLead
+        target = self.match.pov
+        threshold = radar.entity_detection_threshold(target.radarSig)
+        for power, can_aim in ((2 * threshold, True), (threshold, False)):
+            with self.subTest(power=power):
+                self.team.radarContacts.clear()
+                target.pos = [12, 12]
+                radar.remember_contact(self.team, target, 2 * threshold)
+                target.turnStartPos = [17, 12]
+                target.pos = [20, 12]
+                target.speed = 3
+                radar.remember_contact(self.team, target, power)
+                target.pos = [35, 35]
+
+                details = radar.contact_details(observer, self.match, target)
+                self.assertEqual(details["position"], [20, 12])
+                self.assertEqual(details["return_power"], 2 * threshold)
+                self.assertTrue(details["identified"])
+                self.assertEqual(radar.can_aim_at_contact(observer, self.match, target), can_aim)
+                if not can_aim:
+                    self.assertEqual(details["movement"], "unresolved")
+                    self.assertEqual(coordination.observed_fix(self.match, self.team, target)[1], (0, 0))
 
     def test_contact_spreads_three_steps_per_round_and_decays(self):
         self.model.record("contact", (12, 12), 0, 100)
@@ -75,6 +112,26 @@ class PresenceTests(unittest.TestCase):
             self.squad.investigationPlannedRound = -1
             recon.prepare(self.match, self.squad)
             self.assertIsNone(self.squad.investigationPosition)
+
+    def test_patrol_search_favors_course_of_recently_lost_group(self):
+        self.squad.currentGoal = SquadGoal("patrol", "patrol", "patrol_location", 100)
+        self.squad.squadLead.pos = [14, 8]
+        for index, position in enumerate(((13, 12), (15, 12))):
+            self.model.record(("contact", index), position, 0, 100, velocity=(3, 0))
+
+        with patch.object(self.model, "scores", return_value={(2, 2): 10, (3, 2): 10}):
+            recon.prepare(self.match, self.squad)
+            self.assertEqual(self.squad.investigationPosition, (12, 12))
+
+            self.match.matchRound = 1
+            self.model.advance(1)
+            recon.prepare(self.match, self.squad)
+            self.assertEqual(self.squad.investigationPosition, (17, 12))
+
+            for x in range(15, 20):
+                for y in range(10, 15):
+                    self.model.cleared[x, y] = 1
+            self.assertEqual(self.model.search_target(self.match, self.squad), (12, 12))
 
     def test_region_claims_avoid_duplicate_search_and_reset_each_round(self):
         self.model.record("contact", (25, 25), 0, 100, uncertainty=8)

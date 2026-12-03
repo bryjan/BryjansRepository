@@ -5,6 +5,23 @@ import textwrap
 import math
 from mechgame.mechs import MAX_HULL_ART_HEIGHT
 from mechgame import radar
+from mechgame.coordinates import nesw_direction
+
+
+def observed_group_lines(team, round_number):
+    """Format the team's recorded group estimates for inspection."""
+    for group in team.presence.observed_groups(round_number):
+        x, y = group.average_position
+        direction = group.average_direction
+        if direction is None:
+            course = "Unknown"
+        elif direction == (0, 0):
+            course = "No net movement"
+        else:
+            course = nesw_direction((0, 0), direction)
+        yield f"Enemy group at ({x:.1f}, {y:.1f}) | {group.estimated_count} estimated, {group.current_count} current"
+        yield f"Course: {course} | Span: {group.span:.1f} | Last observed: round {group.last_observed_round}"
+        yield f"Estimated force: {group.estimated_force:g} ({group.classified_count} classified)"
 
 SIDE_PANEL_WIDTH = 34
 COMMAND_PANEL_ROWS = 3
@@ -380,7 +397,9 @@ def _display_overview_chunk(matchInfo, chunk):
         symbol = str(min(9, max(1, math.ceil(heat / 10)))) if heat >= .05 else "."
         print(termcolor.colored(symbol, "red" if heat >= 30 else "yellow" if heat >= .05 else "dark_grey"), end=" ")
         return
-    terrain_revealed = visibility.debug_reveal_all or visibility.show_all_terrain
+    terrain_revealed = (
+        visibility.debug_reveal_all or visibility.debug_reveal_terrain or visibility.show_all_terrain
+    )
     known_tiles = None if terrain_revealed else viewing_team.exploredTiles
     visible_tiles = chunk_tiles if known_tiles is None else chunk_tiles & known_tiles
 

@@ -3,7 +3,17 @@
 from dataclasses import dataclass, field
 import math
 
-from .formation import formation_radius
+from .formation import destination_route, formation_radius
+from .presence import Evidence, ObservedGroup, TRAVEL_PER_ROUND
+from .reinforcements import DIRECT_ROLES
+from .radar import can_receive_team_data
+
+ATTACK_FORCE_ADVANTAGE = 1.5
+RALLY_RADIUS = 4
+WAIT_CONTACT_RADIUS = 12
+COORDINATED_APPROACH_RADIUS = 17
+MAX_ATTACK_STAGGER = 2
+CONTESTED_GOALS = {"defend", "defend_location", "return_to_defend", "secure_objective", "attack_military_base"}
 
 
 @dataclass
@@ -18,6 +28,11 @@ class CombinedAttack:
     target_forces: dict = field(default_factory=dict)
     kind: str = "stage_attack"
     target_fixes: dict = field(default_factory=dict)
+    observed_group: ObservedGroup | None = None
+    ready_round: int | None = None
+    rally_point: tuple[int, int] | None = None
+    join_rounds: dict = field(default_factory=dict)
+    starting_damage: dict = field(default_factory=dict)
 
 
 def observed_fix(match, team, target):
@@ -25,19 +40,29 @@ def observed_fix(match, team, target):
     visual = any(target in mech.directlyVisibleEnemies for squad in team.squadsList for mech in squad.mechList)
     memory = team.radarContacts.get(target)
     if visual:
-        position, start, speed, turn = tuple(target.pos), target.turnStartPos, target.speed, match.matchRound
-    elif memory:
-        position = tuple(memory["position"])
-        start = memory["turn_start_pos"]
-        speed = memory["speed"] if memory["level"] >= 3 else 0
-        turn = memory.get("observed_round", match.matchRound)
-    else:
-        # Legacy scenario contacts may not carry a radar record yet.
-        return tuple(target.pos), (0, 0), match.matchRound
+        return visual_fix(match, target)
+    if memory:
+        return radar_fix(match, memory)
+    # Legacy scenario contacts may not carry a radar record yet.
+    return tuple(target.pos), (0, 0), match.matchRound
+
+
+def visual_fix(match, target):
+    position = tuple(target.pos)
+    return position, _observed_velocity(position, target.turnStartPos, target.speed), match.matchRound
+
+
+def radar_fix(match, memory):
+    position = tuple(memory["position"])
+    speed = memory.get("speed", 0) if memory.get("fix_level", memory["level"]) >= 3 else 0
+    return (position, _observed_velocity(position, memory.get("turn_start_pos", position), speed),
+            memory.get("observed_round", match.matchRound))
+
+
+def _observed_velocity(position, start, speed):
     dx, dy = position[0] - start[0], position[1] - start[1]
     length = math.hypot(dx, dy)
-    velocity = (dx * speed / length, dy * speed / length) if length else (0, 0)
-    return position, velocity, turn
+    return (dx * speed / length, dy * speed / length) if length else (0, 0)
 
 
 def projected_position(match, fix):
@@ -48,9 +73,31 @@ def projected_position(match, fix):
                  for i, limit in enumerate((match.mapWidth, match.mapHeight)))
 
 
+def projected_group_position(match, group, position=None):
+    """Lead the group center or a member's saved position using group motion."""
+    return projected_position(match, (
+        group.average_position if position is None else position,
+        group.average_velocity or (0, 0),
+        group.last_observed_round,
+    ))
+
+
 def waiting(squad):
     order = squad.combinedAttack
     return order is not None and order.state == "staging"
+
+
+def waiting_for_support(match, squad):
+    order = squad.combinedAttack
+    return any(
+        other.combinedAttack is order and other.mechList and not other.fleeOrdered and match.matchRound < turn
+        for other, turn in getattr(order, "join_rounds", {}).items()
+    )
+
+
+def _rally_point(squads):
+    center = tuple(sum(squad.squadLead.pos[i] for squad in squads) / len(squads) for i in (0, 1))
+    return tuple(min(squads, key=lambda squad: math.dist(squad.squadLead.pos, center)).squadLead.pos)
 
 
 def contacts(match, team):
@@ -62,7 +109,7 @@ def contacts(match, team):
     ))
 
 
-def order_attack(match, team, squads, targets, *, stage=False):
+def order_attack(match, team, squads, targets, *, stage=False, observed_group=None):
     """Coordinate attacks in place, or explicitly assemble first with stage=True."""
     from .ai import _entity_combat_force
     squads = tuple(dict.fromkeys(squads))
@@ -75,7 +122,7 @@ def order_attack(match, team, squads, targets, *, stage=False):
         raise ValueError("Combined attacks require operational, non-withdrawing AI squads on this team.")
     center = tuple(round(sum(squad.squadLead.pos[i] for squad in squads) / len(squads)) for i in (0, 1))
     positions = {}
-    for squad in squads if stage else ():
+    for squad in squads if stage and observed_group is None else ():
         # Spread assembly points while retaining immediate mutual support.
         # Unknown terrain is not considered for deliberate staging positions.
         choices = [
@@ -90,14 +137,22 @@ def order_attack(match, team, squads, targets, *, stage=False):
     order = CombinedAttack(squads, targets, positions, match.matchRound)
     order.kind = "stage_attack" if stage else "coordinated_attack"
     order.state = "staging" if stage else "attacking"
-    order.target_fixes = {enemy: observed_fix(match, team, enemy) for enemy in targets}
-    order.target_positions = {enemy: projected_position(match, fix) for enemy, fix in order.target_fixes.items()}
-    order.target_forces = {enemy: _entity_combat_force(enemy) for enemy in targets}
+    order.observed_group = observed_group
+    if stage and observed_group is not None:
+        order.rally_point = _rally_point(squads)
+    if observed_group is None:
+        order.target_fixes = {enemy: observed_fix(match, team, enemy) for enemy in targets}
+        order.target_positions = {enemy: projected_position(match, fix) for enemy, fix in order.target_fixes.items()}
+        order.target_forces = {enemy: _entity_combat_force(enemy) for enemy in targets}
+    else:
+        order.target_positions = {key: projected_group_position(match, observed_group, item.position)
+                                  for key, item in observed_group.contacts}
     team.combinedAttacks.append(order)
     for squad in squads:
         squad.combinedAttack = order
         squad.ambushLocation = None
         squad.primaryTarget = max(targets, key=_entity_combat_force) if not stage else None
+        squad.investigationPosition = None
         squad.stopRoadPatrol()
         squad.setCombatPosture("engage")
         squad.setMovementPolicy(mode="move")
@@ -107,6 +162,21 @@ def order_attack(match, team, squads, targets, *, stage=False):
     return order
 
 
+def observed_enemy_groups(match, team, squads=None, *, minimum_count=2):
+    """Combine shared snapshots with visual observations from these squads."""
+    local_fixes = {
+        ("contact", id(target)): Evidence(
+            tuple(target.pos), match.matchRound, 100,
+            velocity=_observed_velocity(target.pos, target.turnStartPos, target.speed),
+            motion_observed=True, observed_size=target.size,
+        )
+        for squad in (team.squadsList if squads is None else squads)
+        for mech in squad.mechList for target in mech.directlyVisibleEnemies
+        if target in match.entities and target.team is not team
+    }
+    return team.presence.observed_groups(match.matchRound, local_fixes=local_fixes, minimum_count=minimum_count)
+
+
 def update(match, team):
     """Refresh orders, releasing ready squads and cancelling invalid attacks."""
     from .ai import _entity_combat_force
@@ -114,19 +184,36 @@ def update(match, team):
     for order in team.combinedAttacks:
         if order.state not in {"staging", "attacking"}:
             continue
-        live_squads = [s for s in order.squads if s.mechList and not s.fleeOrdered
+        live_squads = [s for s in order.squads if s.mechList and not s.playerControlled and not s.fleeOrdered
                        and not s.shouldLeaveBattlefield and s.combatPosture != "retreat"
                        and s.ambushLocation is None and s.combinedAttack is order]
         live_targets = [target for target in order.targets if target in known]
         friendly_force = sum(s.combatForce for s in live_squads)
         # Refresh only observed enemies. Losing a scan retains the last
         # position and force estimate instead of reading hidden movements.
-        for target in live_targets:
-            order.target_fixes[target] = observed_fix(match, team, target)
-            order.target_forces[target] = _entity_combat_force(target)
-        order.target_positions = {enemy: projected_position(match, fix) for enemy, fix in order.target_fixes.items()}
-        enemy_force = sum(order.target_forces.values())
-        if len(live_squads) < 2 or friendly_force < enemy_force:
+        if order.observed_group is None:
+            for target in live_targets:
+                order.target_fixes[target] = observed_fix(match, team, target)
+                order.target_forces[target] = _entity_combat_force(target)
+            order.target_positions = {enemy: projected_position(match, fix) for enemy, fix in order.target_fixes.items()}
+            enemy_force = sum(order.target_forces.values())
+        else:
+            previous_ids = set(dict(order.observed_group.contacts))
+            groups = observed_enemy_groups(match, team, minimum_count=1)
+            group = max((group for group in groups if group.current_count
+                         and previous_ids.intersection(dict(group.contacts))),
+                        key=lambda group: (len(previous_ids.intersection(dict(group.contacts))),
+                                           group.estimated_force), default=None)
+            if group is not None:
+                order.observed_group = group
+            estimates = dict(order.observed_group.contacts)
+            order.target_positions = {key: projected_group_position(match, order.observed_group, item.position)
+                                      for key, item in estimates.items()}
+            live_targets = [target for target in known if id(target) in estimates
+                            and estimates[id(target)].round == match.matchRound]
+            enemy_force = order.observed_group.estimated_force
+        insufficient = (order.observed_group is None or order.state == "staging") and friendly_force < enemy_force
+        if len(live_squads) < 2 or insufficient:
             order.state = "cancelled"
             order.reason = "Insufficient participating force."
             for squad in order.squads:
@@ -135,12 +222,16 @@ def update(match, team):
                     squad.primaryTarget = None
             continue
         if order.state == "staging":
-            ready = all(
-                math.dist(s.squadLead.pos, order.staging_positions[s]) <= 2
-                and all(math.dist(mech.pos, s.squadLead.pos) <= formation_radius(s.squadLead)
-                        and mech.energy >= mech.mechClass.energyMax * .9 for mech in s.mechList)
-                for s in live_squads
-            )
+            if order.rally_point is not None:
+                ready = all(math.dist(s.squadLead.pos, order.rally_point) <= RALLY_RADIUS
+                            for s in live_squads)
+            else:
+                ready = all(
+                    math.dist(s.squadLead.pos, order.staging_positions[s]) <= 2
+                    and all(math.dist(mech.pos, s.squadLead.pos) <= formation_radius(s.squadLead)
+                            and mech.energy >= mech.mechClass.energyMax * .9 for mech in s.mechList)
+                    for s in live_squads
+                )
             if not ready and match.matchRound - order.created_round >= 5:
                 order.state = "cancelled"
                 order.reason = "Assembly timed out."
@@ -150,9 +241,16 @@ def update(match, team):
                         squad.primaryTarget = None
                 continue
             if not ready:
+                order.ready_round = None
                 continue
+            if order.observed_group is not None:
+                if order.ready_round is None:
+                    order.ready_round = match.matchRound
+                if match.matchRound == order.ready_round:
+                    continue
             order.state = "attacking"
-        target = max(live_targets, key=_entity_combat_force, default=None)
+        target = max(live_targets, key=_entity_combat_force if order.observed_group is None
+                     else lambda target: estimates[id(target)].observed_size or 2, default=None)
         for squad in live_squads:
             squad.primaryTarget = target
         if target is None and all(
@@ -165,46 +263,100 @@ def update(match, team):
                 squad.combinedAttack = None
 
 
+def _objective_is_urgent(match, team, squads, group):
+    goals = [*team.currentGoals, *(goal for squad in team.squadsList for goal in squad.currentGoals)]
+    locations = {point for goal in goals if goal.kind in CONTESTED_GOALS for point in goal.locations}
+    if match.raidObjective is not None and match.raidObjective.defender is team:
+        locations.update(match.raidObjective.base_tiles)
+    rally = _rally_point(squads)
+    muster_rounds = 1 + math.ceil(max(
+        max(0, math.dist(squad.squadLead.pos, rally) - RALLY_RADIUS) / _approach_speed(match, squad)
+        for squad in squads
+    ))
+    return any(math.dist(item.position, point) <= TRAVEL_PER_ROUND * muster_rounds
+               for _, item in group.contacts for point in locations)
+
+
+def _approach_speed(match, squad):
+    leader = squad.squadLead
+    return max(1, leader._patrol_speed_for_cost(match.plains.moveCost[leader.size]))
+
+
+def _join_rounds(match, team, squads, group):
+    center = group.average_position
+    objective = _objective_is_urgent(match, team, squads, group)
+    sides = [tuple(squad.squadLead.pos[i] - center[i] for i in (0, 1)) for squad in squads
+             if math.dist(squad.squadLead.pos, center) <= COORDINATED_APPROACH_RADIUS
+             and any(squad.roleCapabilityFlags.get(role, False) for role in DIRECT_ROLES)]
+    surrounded = any(sum(x * y for x, y in zip(side, other)) < 0
+                     for index, side in enumerate(sides) for other in sides[index + 1:])
+    if not objective and not surrounded:
+        return {}
+
+    destination = projected_group_position(match, group)
+    arrivals = {}
+    for squad in squads:
+        leader = squad.squadLead
+        if math.dist(leader.pos, destination) <= COORDINATED_APPROACH_RADIUS:
+            arrivals[squad] = match.matchRound + 1
+            continue
+        route = destination_route(match, leader, destination, leader.mechClass.energyMax,
+                                  stop_radius=COORDINATED_APPROACH_RADIUS)
+        if not route:
+            return {}
+        arrivals[squad] = match.matchRound + max(1, math.ceil(len(route) / _approach_speed(match, squad)))
+    # Delay the earliest arrivals so nobody commits more than two rounds
+    # before the last squad's estimated arrival.
+    earliest = max(arrivals.values()) - MAX_ATTACK_STAGGER
+    return {squad: max(turn, earliest) for squad, turn in arrivals.items()}
+
+
 def plan(match, team):
     """Once per round, combine smaller idle squads against an observed group."""
     update(match, team)
     if team.lastCoordinationRound == match.matchRound:
         return
-    team.lastCoordinationRound = match.matchRound
-    from .ai import _entity_combat_force
     from . import recon
     available = [s for s in team.squadsList if not s.playerControlled and s.mechList
                  and s.combatEffective and not s.shouldLeaveBattlefield and not s.fleeOrdered
                  and s.combinedAttack is None and s.ambushLocation is None
-                 and s.reinforcementRequest is None
-                 and not s.manualOrder
-                 and s.investigationPosition is None and not recon.emergency(match, s)
-                 and s.combatPosture in {"engage", "attack"}]
-    if prefer_ambush(match, team, available):
-        return
-    if len(available) < 2:
-        return
-    known = contacts(match, team)
-    for target in sorted(known, key=_entity_combat_force, reverse=True):
-        group = [enemy for enemy in known if math.dist(enemy.pos, target.pos) <= 10]
-        force = sum(_entity_combat_force(enemy) for enemy in group)
-        candidates = sorted(
-            (s for s in available if s.combatForce < force and math.dist(s.squadLead.pos, target.pos) <= 40),
-            key=lambda s: math.dist(s.squadLead.pos, target.pos),
-        )
-        chosen = []
-        for squad in candidates:
-            chosen.append(squad)
-            if len(chosen) >= 2 and sum(s.combatForce for s in chosen) >= force * 1.1:
-                # Opposite sides: keep the existing encirclement and attack
-                # together. Otherwise assemble before advancing as a group.
-                between = any(
-                    sum((a.squadLead.pos[i] - target.pos[i]) *
-                        (b.squadLead.pos[i] - target.pos[i]) for i in (0, 1)) < 0
-                    for index, a in enumerate(chosen) for b in chosen[index + 1:]
-                )
-                order_attack(match, team, chosen, group, stage=not between)
-                return
+                 and s.reinforcementRequest is None and not s.manualOrder
+                 and not recon.emergency(match, s)
+                 and s.combatPosture in {"engage", "attack"}
+                 and getattr(s.currentGoal, "kind", "") not in {"defend_location", "return_to_defend", "reinforce"}]
+    if len(available) >= 2:
+        known = {id(target): target for target in contacts(match, team)}
+        groups = sorted(observed_enemy_groups(match, team), key=lambda group: group.estimated_force, reverse=True)
+        for group in groups:
+            targets = [known[key] for key, item in group.contacts
+                       if key in known and item.round == match.matchRound]
+            if not targets:
+                continue
+            force = group.estimated_force
+            center = group.average_position
+            preferred_force = force * ATTACK_FORCE_ADVANTAGE
+            candidates = sorted(
+                (s for s in available if s.combatForce < preferred_force and can_receive_team_data(s.squadLead)
+                 and math.dist(s.squadLead.pos, center) <= 40),
+                key=lambda s: (math.dist(s.squadLead.pos, center), -s.combatForce),
+            )
+            if len(candidates) < 2 or sum(s.combatForce for s in candidates) < force:
+                continue
+            chosen = []
+            participating_force = 0
+            for squad in candidates:
+                chosen.append(squad)
+                participating_force += squad.combatForce
+                if len(chosen) >= 2 and participating_force >= preferred_force:
+                    break
+            join_rounds = _join_rounds(match, team, chosen, group)
+            order = order_attack(match, team, chosen, targets, stage=not join_rounds, observed_group=group)
+            order.join_rounds = join_rounds
+            order.starting_damage = {squad: squad.damageReceived for squad in join_rounds}
+            team.lastCoordinationRound = match.matchRound
+            return
+    if prefer_ambush(match, team, [s for s in available if s.investigationPosition is None]):
+        team.lastCoordinationRound = match.matchRound
 
 
 def prefer_ambush(match, team, squads):

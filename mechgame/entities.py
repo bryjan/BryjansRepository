@@ -61,7 +61,6 @@ class Entity: #a character on the map
         self.lastCombatSignal = ""
         self.unknownEvadeSerial = 0
         # Traits and skills can later alter this leader-facing uncertainty.
-        self.combatAssessmentError = .25
 
         self.turnStartPos = list(self.pos)
         self.flying = self.mechClass.initFlying
@@ -99,6 +98,10 @@ class Entity: #a character on the map
         self.lastFiredAt = None
         self.directlyVisibleEnemies = []
         self.trackedEnemies = []
+        # Per-mech reception state survives equipment stat recalculation.
+        self.receiveTeamData = True
+        self.localRadarPositions = {}
+        self.localRadarRound = -1
         # The right tactical panel keeps a selected enemy here. When empty or
         # stale, it automatically falls back to the nearest tracked contact.
         self.focusedEnemy = None
@@ -106,9 +109,9 @@ class Entity: #a character on the map
         # movement pass when closing distance would unlock better damage.
         self.approachTarget = None
         self.approachWeapon = None
-        # TODO(ai-orders): future individual orders should live here only for
-        # the current squad turn. The planner must not persist stale targets
-        # after radar/visual contacts expire.
+        # Save the target, projected destination and observation round so
+        # a disconnected mech can keep following its last received order.
+        self.receivedAttackOrder = None
 
         # A destroyed cockpit takes the whole mech out of the current match.
         self.destroyed = False
@@ -577,12 +580,12 @@ class Entity: #a character on the map
         ]
         if self.directlyVisibleEnemies:
             self.noteCombat("enemy in visual range")
-        if self.mechClass.shareData:
+        if radar.can_send_team_data(self):
             self.team.presence.see(self.visibleCells, self.directlyVisibleEnemies, matchInfo.matchRound)
             for enemy in self.directlyVisibleEnemies:
                 dx, dy = enemy.pos[0] - enemy.turnStartPos[0], enemy.pos[1] - enemy.turnStartPos[1]
                 self.team.presence.record(("contact", id(enemy)), enemy.pos, matchInfo.matchRound, 100,
-                                          velocity=(dx, dy), signature=enemy.radarSig)
+                                          velocity=(dx, dy), signature=enemy.radarSig, observed_size=enemy.size)
         radar.refresh_tracked_enemies(self)
 
     def getVisuals(self, matchInfo):

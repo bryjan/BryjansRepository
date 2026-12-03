@@ -75,7 +75,7 @@ def _fire_once(matchInfo, target=None, position=None):
 
 
 def launcherFireMenu(matchInfo, launcher, target=None, fire_mission=None, initial_position=None):
-    """Repeat launch/plot choices without growing the call stack per shot."""
+    """Repeat launch choices without growing the call stack per shot."""
     position = initial_position
     while True:
         result = _launcher_once(matchInfo, launcher, target, fire_mission, position)
@@ -83,7 +83,7 @@ def launcherFireMenu(matchInfo, launcher, target=None, fire_mission=None, initia
             return result
         position = result[1]
         mech = matchInfo.pov
-        if mech.destroyed or mech.ejected or mech.fled:
+        if (fire_mission is not None and matchInfo.turnEnded) or mech.destroyed or mech.ejected or mech.fled:
             return
 
 
@@ -109,9 +109,8 @@ def _launcher_once(matchInfo, launcher, target=None, fire_mission=None, initial_
 
     if fire_mission is not None:
         prompt += " | 'u' artillery unit"
-        print(f"Fire mission: {mech.pilot.display_name} — {launcher.name}. Plot a shot for this squad's turn.")
-        queued = [order for order in mech.squad.fireMissions if order.shooter is mech]
-        print(f"Queued: {len(queued)} shot(s); {sum(order.weapon.apCost for order in queued)}/{mech.mechClass.apMax} AP reserved.")
+        print(f"Fire mission: {mech.pilot.display_name} — {launcher.name}. Confirm to fire now.")
+        print(f"Available: {mech.ap} AP and {mech.energy} energy.")
 
     def launch(position):
         try:

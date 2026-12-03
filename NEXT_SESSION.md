@@ -1,6 +1,13 @@
 # Next session notes
 
-## Recent changes
+## Current handoff
+
+- The Phase 1 tactical baseline is the next open priority. The latest full run of `python -m unittest discover -s tests` passed all 323 tests, including seeded Raid regression coverage. Interactive seeded Raid playthroughs and fresh benchmarks remain pending.
+- Start with the first open P0 item in [TODO.md](TODO.md#phase-1-audit-findings--source-review-of-f15e591). Audit the remaining AI reads of live enemy position, armor and condition. Verify that low-quality and lost contacts only drive decisions from information the unit or team has observed.
+- Reuse the existing radar fixes, observed groups and last received attack orders when addressing those reads. `shareData` controls sending and `receiveTeamData` controls receiving.
+- The design consolidation item is complete. [README.md](README.md) covers current gameplay, and [DESIGN.md](DESIGN.md) covers intended rules.
+
+## Earlier tactical snapshot
 
 - The demo match is a Sensor Lancer and Bastion against two Kestrels.
 - Radar supports sustained scans (`r`) and one-turn pulses (`p`), shares radar

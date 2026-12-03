@@ -107,7 +107,8 @@ class InputTests(unittest.TestCase):
         ):
             dispatch.receive_input(match)
 
-        self.assertTrue(visibility.show_all_terrain)
+        self.assertFalse(visibility.show_all_terrain)
+        self.assertTrue(visibility.debug_reveal_terrain)
         self.assertTrue(visibility.debug_reveal_all)
 
     def test_map_radar_menu_uses_the_zoomed_out_map(self):
@@ -188,6 +189,15 @@ class InputTests(unittest.TestCase):
 
         printed.assert_called_once_with("fog", end=" ")
 
+        with patch.object(tactical, "print_overview"), patch("builtins.input", side_effect=["f", "x"]):
+            navigation.debugMapMenu(match)
+        with patch.object(cell.terrain, "displayTerrain") as display:
+            tactical._display_overview_chunk(match, chunk)
+        display.assert_called_once_with()
+        self.assertNotIn(tuple(cell.pos), match.pov.team.exploredTiles)
+
+        with patch.object(tactical, "print_overview"), patch("builtins.input", side_effect=["f", "x"]):
+            navigation.debugMapMenu(match)
         match.pov.team.exploredTiles.add(tuple(cell.pos))
         with patch.object(cell.terrain, "displayTerrain") as display:
             tactical._display_overview_chunk(match, chunk)

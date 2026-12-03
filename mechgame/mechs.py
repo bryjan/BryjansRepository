@@ -213,6 +213,10 @@ class SensorOverdriveAbility(Ability):
             "retreat", "stealth", "hold_fire",
         } or squad.movementMode == "double_time":
             return False
+        if (entity is squad.squadLead and squad.investigationPosition is not None
+                and not entity.inCombat and not entity.explosionAlert):
+            # Travel to the assigned search area before spending more movement energy on scans.
+            return False
         if entity.sensorBoostMultiplier > 1 or (
             entity.energy - self.energyCost < entity.mechClass.energyMax * .5
         ):

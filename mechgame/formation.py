@@ -8,11 +8,20 @@ MAX_CATCHUP_SEARCH = 2500
 MAX_DESTINATION_SEARCH = 20000
 MAX_LEADER_DISTANCE = 10
 MAX_TEAMMATE_DISTANCE = 5
+PREFERRED_TEAMMATE_DISTANCE = 4
+FORMATION_SPACING = 3
+SPREAD_SPACING = 5
+SPREAD_TEAMMATE_DISTANCE = 7
 
 
 def formation_radius(leader):
     """Use a fixed formation tether, independent of sensor range or boosts."""
     return MAX_LEADER_DISTANCE
+
+
+def preferred_formation_radius(leader_range):
+    """Leave space inside the tether for the leader's next move."""
+    return max(FORMATION_SPACING, leader_range - 3)
 
 
 def _step_energy(match, mech, point):
@@ -31,7 +40,7 @@ def formation_area(match, mech, leader_range):
     """Nearby formation cells must connect to the SL by traversable terrain.
 
     Straight-line proximity across a river is not a valid formation. This
-    small flood fill is bounded by the ten-tile tether and ignores temporary
+    small flood fill is bounded by the requested tether and ignores temporary
     unit occupancy; execution still validates every step normally.
     """
     from .ai import _energy_floor
@@ -57,22 +66,26 @@ def formation_area(match, mech, leader_range):
     return area
 
 
-def catchup_route(match, squad, mech, leader_range, area=None):
+def catchup_route(match, squad, mech, leader_range, area=None, *, teammate_range=MAX_TEAMMATE_DISTANCE,
+                  min_spacing=FORMATION_SPACING):
     """Find an economical route back into a spaced formation around the SL.
 
     Unlike a greedy step, a route may temporarily move sideways or away to
     get around a wall. Unknown terrain is estimated as plains; actual moves
     still use the shared movement validation and energy reserve rules.
     """
-    from .ai import FORMATION_SPACING, _energy_floor
+    from .ai import _energy_floor
     leader = squad.squadLead
     area = formation_area(match, mech, leader_range) if area is None else area
     teammates = [other.pos for other in squad.mechList if other is not mech]
+    goals = {point for point in area if min_spacing <= min(
+        math.dist(point, other) for other in teammates
+    ) <= teammate_range}
+    if not goals:
+        return []
     return _find_route(
         match, mech,
-        lambda point: (point in area
-                       and min(math.dist(point, other) for other in teammates) <= MAX_TEAMMATE_DISTANCE
-                       and all(math.dist(point, other) >= FORMATION_SPACING for other in teammates)),
+        goals.__contains__,
         lambda point: max(0, math.dist(point, leader.pos) - leader_range) / math.sqrt(2),
         max_step_energy=mech.mechClass.energyMax - _energy_floor(mech, squad.movementMode),
         search_limit=MAX_DESTINATION_SEARCH,
@@ -89,7 +102,7 @@ def road_approach_route(match, mech, road_tiles, max_step_energy):
                        max_step_energy)
 
 
-def destination_route(match, mech, destination, max_step_energy):
+def destination_route(match, mech, destination, max_step_energy, *, stop_radius=0):
     """Find an economical move-order route, including detours to bridges.
 
     A friendly-occupied destination can be approached from an adjacent cell.
@@ -98,7 +111,7 @@ def destination_route(match, mech, destination, max_step_energy):
     destination = tuple(destination)
     occupied = any(other is not mech and tuple(other.pos) == destination
                    and other.team is mech.team for other in match.entities)
-    radius = math.sqrt(2) if occupied else 0
+    radius = max(stop_radius, math.sqrt(2) if occupied else 0)
     return _find_route(
         match, mech, lambda point: math.dist(point, destination) <= radius,
         lambda point: max(0, math.dist(point, destination) - radius) / math.sqrt(2),

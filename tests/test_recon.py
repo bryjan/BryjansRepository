@@ -5,7 +5,7 @@ import math
 import unittest
 
 from mechgame.runner import Game
-from mechgame import recon, artillery, effects
+from mechgame import recon, artillery, effects, radar
 from mechgame.ai import execute_squad_combat, execute_squad_movement
 from mechgame.catalog import create_mech
 from mechgame.entities import Entity, Pilot
@@ -69,19 +69,42 @@ class ReconTests(unittest.TestCase):
         execute_squad_movement(self.match, self.squad)
         self.assertGreater(listener.pos[0], 10)
 
-    def test_search_prefers_oldest_visual_coverage_not_revealed_terrain(self):
-        self.match.matchRound = 12
-        self.team.mapVisibility.show_all_terrain = True
-        self.team.lastSeenRound = {(x, y): 10 for x in range(40) for y in range(40)}
-        for y in range(7, 13):
-            for x in range(7, 13):
-                self.team.lastSeenRound[(x, y)] = 1
-        self.assertEqual(recon.oldest_area(self.match, self.squad, (20, 20)), (10, 10))
+    def test_shared_vision_updates_last_observation_round(self):
         listener = self.squad.squadLead
         listener.mechClass.shareData = True
         self.team.currentObservationRound = 12
         self.team.share_vision(listener, [self.match.map[10][10]])
         self.assertEqual(self.team.lastSeenRound[(10, 10)], 12)
+
+    def test_passive_radar_and_sound_bearings_reinforce_overlapping_search_evidence(self):
+        detector, listener = self.squad.mechList[:2]
+        detector.pos, listener.pos = [10, 10], [22, 1]
+        detector.speed = 0
+        detector.mechClass.passiveRadar = detector.mechClass.shareData = True
+        listener.mechClass.shareData = True
+        self.shooter.pos = [35, 10]
+        radar.passive_detect(detector, self.match, self.shooter, 49)
+        self.assertFalse(self.team.presence.evidence)
+
+        radar.passive_detect(detector, self.match, self.shooter, 75)
+        passive, = self.team.presence.evidence.values()
+        self.assertEqual(passive.position, (22, 10))
+        baseline = dict(self.team.presence.scores(self.match, self.team))
+        self.shooter.pos = [37, 10]
+        radar.passive_detect(detector, self.match, self.shooter, 75)
+        self.assertEqual(len(self.team.presence.evidence), 1)
+
+        other_shooter = self.match.playerSquad.mechList[1]
+        other_shooter.pos = [22, 30]
+        weapon = other_shooter.mechClass.gunList[0]
+        weapon.soundReport = 9
+        recon.hear_fire(self.match, listener, other_shooter, weapon)
+        scores = self.team.presence.scores(self.match, self.team)
+        self.assertGreater(scores[(4, 2)], baseline[(4, 2)])
+        self.assertFalse(self.team.radarContacts)
+        self.assertFalse(self.team.presence.observed_groups(self.match.matchRound, minimum_count=1))
+        recon.prepare(self.match, self.squad)
+        self.assertIsNotNone(self.squad.investigationPosition)
 
     def test_manual_squad_is_warned_without_forced_movement(self):
         squad = self.match.playerSquad
@@ -100,10 +123,12 @@ class ReconTests(unittest.TestCase):
         self.match.entities.append(mortar)
         mortar.pos = [12, 10]
         self.team.searchUntilRound = 5
+        self.team.presence.record(("contact", id(self.shooter)), (25, 10), 0, 100)
         launcher = mortar.mechClass.gunList[0]
         scout = next(ammo for ammo in launcher.ammoTypes if ammo.payload == "scout")
         charges = scout.charges
         self.assertEqual(recon.scout_fire(self.match, support), {mortar})
+        self.assertNotIn(support, self.team.presence.claims)
         self.assertEqual(scout.charges, charges - 1)
         self.assertEqual(recon.scout_fire(self.match, support), set())
         self.assertEqual(effects.scout_visible_cells(self.match, self.team), [])

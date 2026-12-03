@@ -7,11 +7,15 @@ from unittest.mock import patch
 from types import SimpleNamespace
 
 from mechgame.ai import (
-    _best_dps_approach, _move_into_weapon_range,
+    _assess_engagement, _best_dps_approach, _leader_destination, _move_into_weapon_range,
+    TeamGoal,
     execute_squad_combat, execute_squad_flee, execute_squad_movement,
     request_reinforcement,
 )
 from mechgame.runner import Game
+from mechgame.catalog import create_mech
+from mechgame.entities import Entity, Pilot
+from mechgame.formation import destination_route
 from mechgame.teams import Squad
 from mechgame import ambush
 from mechgame import radar
@@ -19,6 +23,187 @@ from mechgame import coordination
 
 
 class AiCombatTests(unittest.TestCase):
+    def _add_coordination_wing(self, position):
+        team = self.enemy_squad.team
+        mech = Entity(create_mech("lancer.type_a"), Pilot("Wing"))
+        mech.pos = list(position)
+        wing = Squad("Wing", [mech], "Combat")
+        wing.team = mech.team = team
+        team.squadsList.append(wing)
+        self.match.entities.append(mech)
+        self.enemy_squad.combatForce = wing.combatForce = 1.5
+        return wing
+
+    def test_urgent_objective_skips_muster_and_early_squad_avoids_contact(self):
+        self._disable_sensor_bursts()
+        squad = self.enemy_squad
+        wing = self._add_coordination_wing((38, 38))
+        squad.team.currentGoals.append(TeamGoal("relay", "defend", 80, ((16, 10),)))
+        targets = self.player_squad.mechList[:2]
+        for index, target in enumerate(targets):
+            target.pos = [15, 10 + index]
+        squad.squadLead.directlyVisibleEnemies = targets
+
+        coordination.plan(self.match, squad.team)
+
+        order, = squad.team.combinedAttacks
+        self.assertIsNone(order.rally_point)
+        self.assertEqual(order.join_rounds[wing] - order.join_rounds[squad], 2)
+        self.match.matchRound = order.join_rounds[squad]
+        self.assertEqual(execute_squad_combat(self.match, squad), [])
+        destination = _leader_destination(self.match, squad)
+        self.assertGreater(math.dist(destination, targets[0].pos), math.dist(squad.squadLead.pos, targets[0].pos))
+
+        squad.squadLead.pos = [1, 10]
+        weapon = squad.squadLead.mechClass.gunList[0]
+        with patch("mechgame.ai._best_direct_shot", return_value=(weapon, 99, 5)), patch.object(
+            weapon, "shootAt", return_value=True,
+        ) as shoot:
+            self.assertEqual(execute_squad_combat(self.match, squad), [squad.squadLead])
+            shoot.assert_called_once()
+            squad.damageReceived += 1
+            self.assertEqual(execute_squad_combat(self.match, squad), [])
+            shoot.assert_called_once()
+
+        self.match.matchRound = order.join_rounds[wing]
+        self.assertFalse(coordination.waiting_for_support(self.match, squad))
+
+    def test_opposing_combat_squads_skip_muster_without_an_objective(self):
+        squad = self.enemy_squad
+        wing = self._add_coordination_wing((22, 10))
+        targets = self.player_squad.mechList[:2]
+        for index, target in enumerate(targets):
+            target.pos = [16, 10 + index]
+            target.turnStartPos = [14, 10 + index]
+            target.speed = 2
+        squad.squadLead.directlyVisibleEnemies = targets
+
+        coordination.plan(self.match, squad.team)
+
+        order, = squad.team.combinedAttacks
+        self.assertIsNone(order.rally_point)
+        self.assertEqual(order.join_rounds, {squad: 1, wing: 1})
+        self.assertEqual(order.target_positions[id(targets[0])], (18, 10))
+        self.match.matchRound = 1
+        coordination.update(self.match, squad.team)
+        self.assertEqual(_leader_destination(self.match, squad), (18, 10))
+
+        for participant in order.squads:
+            for mech in participant.mechList:
+                mech.directlyVisibleEnemies = mech.trackedEnemies = []
+        targets[0].pos = [30, 30]
+        self.match.matchRound = 10
+        coordination.update(self.match, squad.team)
+        self.assertEqual(order.target_positions[id(targets[0])], (22, 10))
+        self.assertEqual(_leader_destination(self.match, squad), (22, 10))
+
+    def test_three_smaller_squads_assemble_before_attacking_observed_group(self):
+        team = self.enemy_squad.team
+        team.mapVisibility.show_all_terrain = True
+        squads = [self.enemy_squad]
+        for index in range(2):
+            mech = Entity(create_mech("lancer.type_a"), Pilot(f"Wing {index}"))
+            mech.pos = [10, 13 + 12 * index]
+            squad = Squad(f"Wing {index}", [mech], "Combat")
+            squad.team = mech.team = team
+            team.squadsList.append(squad)
+            self.match.entities.append(mech)
+            squads.append(squad)
+        for squad in squads:
+            squad.combatForce = .9
+            squad.combatEffective = True
+            for mech in squad.mechList:
+                mech.directlyVisibleEnemies = mech.trackedEnemies = []
+
+        coordination.plan(self.match, team)
+        self.assertFalse(team.combinedAttacks)
+        targets = self.player_squad.mechList[:3]
+        for index, target in enumerate(targets):
+            target.pos = [24, 10 + index]
+            target.turnStartPos = [22, 10 + index]
+            target.speed = 2
+        squads[0].squadLead.directlyVisibleEnemies = targets
+        coordination.plan(self.match, team)
+        self.assertFalse(team.combinedAttacks)
+        for squad in squads:
+            squad.combatForce = 1.5
+        coordination.plan(self.match, team)
+
+        order, = team.combinedAttacks
+        self.assertEqual(set(order.squads), set(squads))
+        self.assertEqual(order.observed_group.estimated_force, 3)
+        self.assertEqual(order.state, "staging")
+        self.assertFalse(order.staging_positions)
+        rally_x, rally_y = order.rally_point
+        scout = squads[-1].squadLead
+        scout.pos = [rally_x, rally_y + 7]
+        route = destination_route(self.match, scout, order.rally_point, scout.mechClass.energyMax,
+                                  stop_radius=coordination.RALLY_RADIUS)
+        self.assertEqual(math.dist(route[-1], order.rally_point), coordination.RALLY_RADIUS)
+        for index, squad in enumerate(squads):
+            for mech in squad.mechList:
+                mech.pos = [rally_x, rally_y + (index - 1) * coordination.RALLY_RADIUS]
+                mech.energy = mech.mechClass.energyMax * .8
+        squads[0].mechList[1].pos = [rally_x + 6, rally_y - 4]
+        squads[0].mechList[2].pos = [rally_x, rally_y - 10]
+        coordination.update(self.match, team)
+        self.assertEqual(order.state, "staging")
+
+        assembled = [mech for squad in squads for mech in squad.mechList]
+        observer = self.player_squad.squadLead
+        observer.directlyVisibleEnemies = assembled
+        observed, = coordination.observed_enemy_groups(self.match, observer.team)
+        self.assertEqual(observed.current_count, len(assembled))
+        self.assertGreater(observed.span, 11)
+
+        self.match.matchRound += 1
+        coordination.update(self.match, team)
+        self.assertEqual(order.state, "attacking")
+        self.assertTrue(all(squad.primaryTarget in targets for squad in squads))
+        self.assertEqual(order.target_positions[id(targets[0])], (26, 10))
+        self.assertEqual(_leader_destination(self.match, squads[0])[0], 26)
+
+        squads[-1].orderFlee()
+        coordination.update(self.match, team)
+        self.assertEqual(order.state, "attacking")
+        self.assertTrue(all(squad.combinedAttack is order for squad in squads[:-1]))
+
+        squads[-2].orderFlee()
+        coordination.update(self.match, team)
+        self.assertEqual(order.state, "cancelled")
+        self.assertTrue(all(squad.combinedAttack is None for squad in squads))
+
+    def test_squads_can_stage_at_parity_when_no_more_force_is_available(self):
+        squad = self.enemy_squad
+        squad.combatForce = 1
+        mech = Entity(create_mech("lancer.type_a"), Pilot("Reserve"))
+        mech.pos = [10, 15]
+        reserve = Squad("Reserve", [mech], "Combat")
+        reserve.team = mech.team = squad.team
+        reserve.combatForce = 1
+        squad.team.squadsList.append(reserve)
+        self.match.entities.append(mech)
+        targets = self.player_squad.mechList[:2]
+        for index, target in enumerate(targets):
+            target.pos = [24, 10 + index]
+        squad.squadLead.directlyVisibleEnemies = targets
+
+        coordination.plan(self.match, squad.team)
+
+        order, = squad.team.combinedAttacks
+        self.assertEqual(set(order.squads), {squad, reserve})
+        self.assertEqual(order.observed_group.estimated_force, 2)
+        self.assertIsNotNone(order.rally_point)
+        for index, member in enumerate(order.squads):
+            member.squadLead.pos = [order.rally_point[0] + index, order.rally_point[1]]
+        coordination.update(self.match, squad.team)
+        self.assertEqual(order.state, "staging")
+
+        self.match.matchRound += 1
+        coordination.update(self.match, squad.team)
+        self.assertEqual(order.state, "attacking")
+        self.assertTrue(all(member.primaryTarget in targets for member in order.squads))
+
     def test_equal_enemy_force_encourages_linked_ambushes(self):
         squad = self.enemy_squad
         wing_mech = squad.mechList[-1]
@@ -335,6 +520,75 @@ class AiCombatTests(unittest.TestCase):
         self.assertTrue(all(mech.inCombat for mech in fired))
         self.assertIs(self.match.pov, player_pov)
 
+    def test_mech_approaches_shared_report_and_keeps_last_fix_without_comms(self):
+        self._disable_sensor_bursts()
+        squad = self.enemy_squad
+        leader, follower = squad.mechList[:2]
+        squad.mechList = [leader, follower]
+        leader.pos, follower.pos = [10, 10], [10, 14]
+        squad.setCombatPosture("attack")
+        self.target.pos = [22, 14]
+        leader.directlyVisibleEnemies = [self.target]
+        leader.ap = 0
+        follower.directlyVisibleEnemies = follower.trackedEnemies = []
+        initial_ap = follower.ap
+
+        execute_squad_combat(self.match, squad)
+
+        self.assertEqual(follower.ap, initial_ap)
+        self.assertIs(follower.approachTarget, self.target)
+        first_order = follower.receivedAttackOrder
+        self.assertEqual(first_order[1], (22, 14))
+
+        follower.receiveTeamData = False
+        self.assertTrue(radar.can_send_team_data(follower))
+        self.target.pos = [7, 14]
+        self.match.matchRound += 1
+        execute_squad_combat(self.match, squad)
+        self.assertEqual(follower.receivedAttackOrder, first_order)
+        self.assertTrue(_move_into_weapon_range(self.match, follower, "move"))
+        self.assertGreater(follower.pos[0], 10)
+
+        follower.receiveTeamData = True
+        follower.mechClass.shareData = False
+        self.assertTrue(radar.can_receive_team_data(follower))
+        execute_squad_combat(self.match, squad)
+        self.assertEqual(follower.receivedAttackOrder[1], (7, 14))
+
+    def test_approach_uses_firing_assignment_and_reuses_shot_evaluation(self):
+        shooter = self.enemy_squad.squadLead
+        first, second = self.player_squad.mechList[:2]
+        first.pos, second.pos = [18, 10], [14, 10]
+        shooter.directlyVisibleEnemies = [first, second]
+        weapon = shooter.mechClass.gunList[0]
+        shots = {first: (weapon, 75, 1), second: (weapon, 80, 1)}
+
+        with patch("mechgame.ai._best_direct_shot") as score, patch(
+            "mechgame.ai._weapon_damage_per_turn", return_value=(20, 80),
+        ) as projected:
+            approach = _best_dps_approach(self.match, shooter, assigned_target=first, shots=shots)
+        score.assert_not_called()
+        self.assertIs(approach[1], first)
+        self.assertTrue(all(call.args[2] is first for call in projected.call_args_list))
+
+    def test_receive_flag_blocks_team_radar_but_keeps_local_radar_and_outbound_data(self):
+        mech = self.enemy_squad.squadLead
+        other = self.player_squad.mechList[1]
+        mech.directlyVisibleEnemies = []
+        radar.remember_contact(mech.team, self.target, 500)
+        mech.localRadarPositions[other] = tuple(other.pos)
+        mech.receiveTeamData = False
+
+        radar.refresh_tracked_enemies(mech)
+        self.assertEqual(mech.trackedEnemies, [other])
+        self.assertTrue(radar.can_send_team_data(mech))
+
+        mech.receiveTeamData = True
+        mech.mechClass.shareData = False
+        radar.refresh_tracked_enemies(mech)
+        self.assertIn(self.target, mech.trackedEnemies)
+        self.assertFalse(radar.can_send_team_data(mech))
+
     def test_high_reserve_mech_spends_remaining_ap_on_direct_fire(self):
         """Healthy ammunition and energy reserves permit sustained fire."""
         squad = self.enemy_squad
@@ -386,11 +640,6 @@ class AiCombatTests(unittest.TestCase):
         retreating_squad.setCombatPosture("retreat")
 
         self.assertEqual(execute_squad_combat(self.match, retreating_squad), [])
-        self.assertEqual(support_squad.smokeCallPosition, (15, 10))
-        self.assertEqual(support_squad.smokeCallTurns, 1)
-
-        execute_squad_combat(self.match, support_squad)
-
         launcher = next(weapon for weapon in mortar.mechClass.gunList if weapon.isLauncher)
         self.assertEqual(launcher.selected_ammo.payload, "smoke")
         self.assertTrue(self.match.pendingImpacts)
@@ -437,6 +686,7 @@ class AiCombatTests(unittest.TestCase):
         shooter = self.enemy_squad.mechList[-1]
         shooter.directlyVisibleEnemies = []
         shooter.trackedEnemies = [self.target]
+        radar.remember_contact(shooter.team, self.target, 2 * radar.entity_detection_threshold(self.target.radarSig))
         for weapon in shooter.mechClass.gunList:
             if not weapon.isLauncher and not weapon.isMelee:
                 weapon.charges = 1
@@ -535,7 +785,7 @@ class AiCombatTests(unittest.TestCase):
                 if reach is not None:
                     self.assertLessEqual(math.dist(mech.pos, target.pos), reach)
 
-    def test_artillery_launches_on_equal_force_before_damage_review(self):
+    def test_artillery_launches_during_an_unclear_group_engagement(self):
         squad = self.player_squad
         squad.playerControlled = False
         mortar = next(
@@ -564,7 +814,7 @@ class AiCombatTests(unittest.TestCase):
 
         execute_squad_combat(self.match, squad)
         self.assertTrue(self.match.pendingImpacts)
-        self.assertEqual(squad.engagementAssessment, "unassessed")
+        self.assertEqual(squad.engagementAssessment, "unclear")
         execute_squad_combat(self.match, squad)
         self.assertTrue(self.match.pendingImpacts)
 
@@ -572,11 +822,8 @@ class AiCombatTests(unittest.TestCase):
         squad = self.player_squad
         squad.playerControlled = False
         squad.squadLead.pos = [10, 10]
-        # This test isolates force assessment from the new sustained-fire
-        # behavior; damaged weapons leave the observed enemy force intact.
-        for mech in squad.mechList:
-            for weapon in mech.mechClass.gunList:
-                weapon.hp = 0
+        # Give the squad a small force budget relative to the observed group.
+        squad.combatForce = 1
         for index, enemy in enumerate(self.enemy_squad.mechList):
             enemy.pos = [14 + index, 10]
         squad.squadLead.directlyVisibleEnemies = list(self.enemy_squad.mechList)
@@ -626,28 +873,33 @@ class AiCombatTests(unittest.TestCase):
 
         self.assertIs(self.enemy_squad.assignedTargets[swarm_mech], damaged_target)
 
-    def test_leader_waits_two_combat_turns_before_damage_assessment(self):
+    def test_leader_assesses_last_observed_group_without_live_damage_review(self):
         self._disable_sensor_bursts()
         squad = self.enemy_squad
-        leader = squad.squadLead
-        # Keep the observed contact outside all direct weapon ranges. The
-        # test supplies damage figures directly and should not resolve fire.
-        self.target.pos = [39, 10]
-        leader.noteCombat("enemy in visual range")
-        leader.directlyVisibleEnemies = [self.target]
-        leader.trackedEnemies = [self.target]
-        squad.damageGiven = 20
-        squad.damageReceived = 5
+        squad.squadLead.pos = [10, 10]
+        self.target.pos = [29, 10]
+        squad.squadLead.directlyVisibleEnemies = [self.target]
+        squad.squadLead.trackedEnemies = [self.target]
+        squad.combatForce = 30
+        squad.damageGiven = 0
+        squad.damageReceived = 100
 
-        execute_squad_combat(self.match, squad)
-        self.assertEqual(squad.engagementAssessment, "unassessed")
-        self.assertEqual(squad.combatTurns, 1)
-
-        execute_squad_combat(self.match, squad)
-
+        _assess_engagement(self.match, squad, [self.target])
         self.assertEqual(squad.engagementAssessment, "favorable")
-        self.assertGreater(squad.estimatedDamageGiven, squad.estimatedDamageReceived)
-        self.assertIs(squad.primaryTarget, self.target)
+        self.assertIs(squad.strongestObservedThreat, self.target)
+        estimated_force = squad.observedEnemyForce
+
+        squad.team.presence.record(("contact", id(self.target)), (29, 10), 0, 100,
+                                   observed_size=self.target.size)
+        self.match.matchRound = 1
+        self.target.pos = [38, 38]
+        for mech in squad.mechList:
+            mech.directlyVisibleEnemies = []
+            mech.trackedEnemies = []
+        _assess_engagement(self.match, squad, [])
+        self.assertEqual(squad.engagementAssessment, "unclear")
+        self.assertEqual(squad.observedEnemyForce, estimated_force)
+        self.assertIsNone(squad.strongestObservedThreat)
 
     def test_player_squad_receives_a_critical_reinforcement_request(self):
         request_reinforcement(self.match, self.enemy_squad, self.player_squad)
@@ -663,7 +915,7 @@ class AiCombatTests(unittest.TestCase):
         target = self.target
         target.pos = [35, 10]
         for index, mech in enumerate(self.enemy_squad.mechList):
-            mech.pos = [5 - index * 3, 10]
+            mech.pos = [7 - index * 3, 10]
             mech.directlyVisibleEnemies = []
             mech.trackedEnemies = [target]
         self.enemy_squad.setCombatPosture("attack")
@@ -673,7 +925,7 @@ class AiCombatTests(unittest.TestCase):
 
         self.assertIs(self.enemy_squad.primaryTarget, target)
         execute_squad_movement(self.match, self.enemy_squad)
-        self.assertGreater(leader.pos[0], 5)
+        self.assertGreater(leader.pos[0], 7)
 
 
 if __name__ == "__main__":

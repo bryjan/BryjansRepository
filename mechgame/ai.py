@@ -16,8 +16,11 @@ from . import recon
 from . import reinforcements
 from . import fire_support
 from . import radar
-from .formation import MAX_TEAMMATE_DISTANCE, formation_area, formation_radius
+from .formation import (FORMATION_SPACING, MAX_TEAMMATE_DISTANCE, PREFERRED_TEAMMATE_DISTANCE,
+                        SPREAD_SPACING, SPREAD_TEAMMATE_DISTANCE, formation_area, formation_radius,
+                        preferred_formation_radius)
 from .patrols import recorded_road_walk
+from .presence import OBSERVED_GROUP_CONTACT_AGE
 
 __all__ = [
     "SquadGoal", "TeamGoal", "assign_team_goals", "assign_team_goals_to_squads",
@@ -26,7 +29,6 @@ __all__ = [
 ]
 
 
-FORMATION_SPACING = 3
 MIN_LEADER_VISUAL_RANGE = 10
 # Patrols favor roads serving strategic terrain and their assigned objective,
 # while treating another friendly patrol's recorded road as a meaningful cost.
@@ -100,6 +102,7 @@ class SquadGoal:
     message: str = ""
     required_roles: tuple[str, ...] = ()
     objective_id: str | None = None
+    assigned_by_team: bool = False
 
     @property
     def target_tiles(self):
@@ -139,19 +142,22 @@ def _install_goals(team, goals, replace=False):
     team.goalHistory.extend(goals)
 
 
-def _install_squad_goals(squad, goals, replace=False):
-    """Store one squad's priority-sorted orders and preserve its active alias."""
-    existing = [] if replace else list(squad.currentGoals)
-    new_ids = {goal.goal_id for goal in goals}
-    existing = [goal for goal in existing if goal.goal_id not in new_ids]
-    squad.currentGoals = sorted(
-        [*existing, *goals], key=lambda goal: (-goal.priority, goal.goal_id),
-    )
-    squad.currentGoal = squad.currentGoals[0] if squad.currentGoals else None
+def _install_squad_goals(squad, goals):
+    """Replace team assignments and retain orders issued directly to the squad."""
+    previous = squad.currentGoals
+    local = [goal for goal in previous if not goal.assigned_by_team]
+    orders = [*local, *goals]
+    if any(goal.kind == "return_to_defend" for goal in local):
+        from .raid import _defense_order_key
+        orders.sort(key=_defense_order_key)
+    else:
+        orders.sort(key=lambda goal: (-goal.priority, goal.goal_id))
+    squad.currentGoals = orders
+    squad.currentGoal = orders[0] if orders else None
     if squad.currentGoal and squad.currentGoal.kind == "ambush" and squad.currentGoal.locations:
-        if not squad.ambushLocation or squad.ambushLocation != squad.currentGoal.locations[0]:
+        if squad.ambushLocation != squad.currentGoal.locations[0]:
             squad.beginAmbush(squad.currentGoal.locations[0])
-    squad.goalHistory.extend(goals)
+    squad.goalHistory.extend(goal for goal in goals if goal not in previous)
     squad._refreshOperationalFlags()
 
 
@@ -191,31 +197,16 @@ def _squad_role_readiness(squad, required_roles):
 
 
 def assign_team_goals_to_squads(team):
-    """Hand each team order to the best capable non-player squad.
-
-    A squad can fulfill separate required roles with different mechs, which is
-    why readiness is evaluated across the squad rather than only on its lead.
-    This only records orders; the later squad-leader layer decides routes and
-    individual actions.
-
-    TODO(ai-team-planner): balance simultaneous objectives across eligible
-    squads instead of allowing the best squad to inherit several orders.
-    """
+    """Assign goals in priority order, spreading work across capable squads."""
     ai_squads = [squad for squad in team.squadsList if not squad.playerControlled and not squad.manualOrder]
-    team_goal_ids = {goal.goal_id for goal in team.currentGoals}
-    for squad in ai_squads:
-        # Replace stale hand-downs while preserving future local-only orders.
-        squad.currentGoals = sorted(
-            (
-                goal for goal in squad.currentGoals
-                if goal.team_goal_id in team_goal_ids
-            ),
-            key=lambda goal: (-goal.priority, goal.goal_id),
-        )
-        squad.currentGoal = squad.currentGoals[0] if squad.currentGoals else None
-        squad._refreshOperationalFlags()
-
+    assignments = {squad: [] for squad in ai_squads}
+    local_team_goal_ids = {
+        goal.team_goal_id for squad in team.squadsList for goal in squad.currentGoals
+        if not goal.assigned_by_team
+    }
     for team_goal in team.currentGoals:
+        if team_goal.goal_id in local_team_goal_ids:
+            continue
         candidates = [
             squad for squad in ai_squads
             if squad.mechList and squad.canFillRoles(team_goal.required_roles)
@@ -225,6 +216,7 @@ def assign_team_goals_to_squads(team):
         squad = max(
             candidates,
             key=lambda candidate: (
+                -len(assignments[candidate]),
                 _squad_role_readiness(candidate, team_goal.required_roles),
                 candidate.combatEffective,
                 candidate.combatForce,
@@ -241,8 +233,12 @@ def assign_team_goals_to_squads(team):
             message=team_goal.message,
             required_roles=team_goal.required_roles,
             objective_id=team_goal.objective_id,
+            assigned_by_team=True,
         )
-        _install_squad_goals(squad, [squad_goal])
+        assignments[squad].append(squad_goal)
+
+    for squad, goals in assignments.items():
+        _install_squad_goals(squad, goals)
 
 
 def _goal_for_objective(objective):
@@ -290,17 +286,37 @@ def _leader_destination(match_info, squad):
     """Choose a known, legal-information destination for the squad leader."""
     leader = squad.squadLead
     if coordination.waiting(squad) and not squad.fleeOrdered:
-        return squad.combinedAttack.staging_positions[squad]
+        order = squad.combinedAttack
+        return order.rally_point or order.staging_positions[squad]
+    if coordination.waiting_for_support(match_info, squad):
+        order = squad.combinedAttack
+        if not radar.can_receive_team_data(leader):
+            received = _received_attack_order(match_info, leader)
+            return received[1] if received is not None else None
+        closest = _nearest_location(leader.pos, [*order.target_positions.values(),
+                                                 *(item.position for _, item in order.observed_group.contacts)])
+        if math.dist(leader.pos, closest) <= coordination.WAIT_CONTACT_RADIUS:
+            return _avoidance_destination(match_info, squad, closest)
+        return coordination.projected_group_position(match_info, order.observed_group)
     if ambush.waiting(squad) and not squad.fleeOrdered and squad.combatPosture != "retreat":
         return squad.ambushLocation
     if squad.avoidContact and squad.avoidanceTarget is not None:
         return squad.avoidanceTarget
     if squad.combinedAttack is not None and squad.combinedAttack.state == "attacking":
+        if not radar.can_receive_team_data(leader):
+            received = _received_attack_order(match_info, leader)
+            return received[1] if received is not None else None
         return _nearest_location(leader.pos, squad.combinedAttack.target_positions.values())
     if squad.manualOrder and squad.currentGoal and squad.currentGoal.locations:
         if squad.currentGoal.kind == "attack" and squad.manualAttackTarget is not None:
-            if squad.manualAttackTarget in coordination.contacts(match_info, squad.team):
-                squad.manualAttackPosition = coordination.observed_fix(match_info, squad.team, squad.manualAttackTarget)[0]
+            position = _direct_shot_position(match_info, leader, squad.manualAttackTarget)
+            received = _received_attack_order(match_info, leader)
+            if position is not None:
+                squad.manualAttackPosition = position
+            elif received is not None and received[0] is squad.manualAttackTarget:
+                squad.manualAttackPosition = received[1]
+            elif not radar.can_receive_team_data(leader):
+                return received[1] if received is not None else None
             return squad.manualAttackPosition
         return _nearest_location(leader.pos, squad.currentGoal.locations)
     if getattr(squad.currentGoal, "kind", "") == "reinforce":
@@ -316,18 +332,23 @@ def _leader_destination(match_info, squad):
     if patrol_destination is not None:
         return patrol_destination
     target = squad.primaryTarget
-    if (
-        (_attack_ordered(squad) or squad.engagementAssessment == "favorable")
-        and target in match_info.entities and not target.destroyed
-    ):
-        return target.pos
+    if target is not None and (_attack_ordered(squad) or squad.engagementAssessment == "favorable"):
+        position = _direct_shot_position(match_info, leader, target)
+        if position is not None:
+            return position
+        received = _received_attack_order(match_info, leader)
+        if received is not None and received[0] is target:
+            return received[1] if math.dist(leader.pos, received[1]) > 1 else None
     if squad.currentGoal and squad.currentGoal.locations:
         return _nearest_location(leader.pos, squad.currentGoal.locations)
     # Direct sight and radar tracking are both already filtered by the normal
     # sensing system. Do not inspect arbitrary enemies in the match here.
-    contacts = [*leader.directlyVisibleEnemies, *leader.trackedEnemies]
+    contacts = [position for contact in _known_targets(leader)
+                if (position := _direct_shot_position(match_info, leader, contact)) is not None]
     if contacts:
-        return _nearest_location(leader.pos, [contact.pos for contact in contacts])
+        if squad.engagementAssessment == "unclear" and not _attack_ordered(squad):
+            return None
+        return _nearest_location(leader.pos, contacts)
     if squad.currentGoal and squad.currentGoal.kind == "eliminate_enemies":
         # This neutral search point is map knowledge, not hidden enemy data.
         # TODO(ai-search): replace it with unexplored-frontier scouting once
@@ -513,8 +534,8 @@ def _combat_target(entity):
 def _avoidance_destination(match_info, squad, threat):
     """Choose an in-bounds point directly away from an overwhelming contact."""
     leader = squad.squadLead
-    delta_x = leader.pos[0] - threat.pos[0]
-    delta_y = leader.pos[1] - threat.pos[1]
+    delta_x = leader.pos[0] - threat[0]
+    delta_y = leader.pos[1] - threat[1]
     distance = max(1, math.hypot(delta_x, delta_y))
     retreat_distance = max(MIN_LEADER_VISUAL_RANGE, leader.visPower)
     target_x = round(leader.pos[0] + (delta_x / distance) * retreat_distance)
@@ -525,67 +546,52 @@ def _avoidance_destination(match_info, squad, threat):
     )
 
 
-def _assess_enemy_force(match_info, squad, contacts):
-    """Store observed force balance; damage review decides commitment later."""
-    nearby_squads = _nearby_friendly_squads(squad)
-    squad.nearbyFriendlyForce = round(sum(other.combatForce for other in nearby_squads), 2)
-    squad.observedEnemyForce = round(sum(_entity_combat_force(contact) for contact in contacts), 2)
-    friendly_force = squad.nearbyFriendlyForce
-    if not contacts or friendly_force <= 0:
-        squad.avoidContact = False
-        squad.avoidanceTarget = None
-        return
-
-    force_ratio = squad.observedEnemyForce / friendly_force
-    highest_threat = max(
-        contacts,
-        key=lambda contact: (_entity_combat_force(contact), -math.dist(squad.squadLead.pos, contact.pos)),
+def _local_enemy_group(match, squad):
+    """Return the strongest nearby group from shared and squad-local sightings."""
+    groups = coordination.observed_enemy_groups(match, squad.team, (squad,), minimum_count=1)
+    position = squad.squadLead.pos
+    return max(
+        (group for group in groups
+         if math.dist(position, group.average_position) <= max(20, squad.squadLead.visPower)),
+        key=lambda group: (group.estimated_force, group.current_count,
+                           -math.dist(position, group.average_position)),
+        default=None,
     )
-    # Force alone is recorded immediately, but the leader waits for two
-    # combat turns of confirmed damage before committing or disengaging.
-    squad.forceRatio = force_ratio
-    squad.strongestObservedThreat = highest_threat
 
 
-def _squad_resources_high(squad):
-    """Return whether the squad can safely continue an unclear exchange."""
-    if not squad.mechList:
-        return False
-    average_integrity = sum(mech.mechClass.condition for mech in squad.mechList) / len(squad.mechList)
-    average_ammo = sum(mech.readinessMetrics.get("ammo", 100) for mech in squad.mechList) / len(squad.mechList)
-    return average_integrity >= 60 and average_ammo >= 50
-
-
-def _review_engagement(match_info, squad, contacts):
-    """Review two turns of damage with intentional leader uncertainty."""
-    if not contacts or not squad.inCombat:
-        squad.combatTurns = 0
-        squad.damageGiven = 0
-        squad.damageReceived = 0
-        squad.engagementAssessment = "unassessed"
-        return
-    squad.combatTurns += 1
-    if squad.combatTurns < 2:
-        squad.engagementAssessment = "unassessed"
+def _assess_engagement(match, squad, contacts):
+    """Compare the observed group's estimated force to nearby friendly force."""
+    order = squad.combinedAttack
+    if order is not None and order.state == "attacking" and order.observed_group is not None:
+        group = order.observed_group
+        allies = [other for other in order.squads if other.combinedAttack is order]
+    else:
+        group = _local_enemy_group(match, squad)
+        allies = _nearby_friendly_squads(squad)
+    squad.nearbyFriendlyForce = round(sum(other.combatForce for other in allies), 2)
+    squad.observedEnemyForce = round(group.estimated_force, 2) if group else 0
+    squad.engagementAssessment = "unassessed"
+    squad.avoidContact = False
+    squad.avoidanceTarget = None
+    squad.strongestObservedThreat = None
+    if group is None or not squad.nearbyFriendlyForce:
         return
 
-    error = max(0, getattr(squad.squadLead, "combatAssessmentError", .25))
-    squad.estimatedDamageGiven = round(squad.damageGiven * match_info.rng.uniform(1 - error, 1 + error), 1)
-    squad.estimatedDamageReceived = round(squad.damageReceived * match_info.rng.uniform(1 - error, 1 + error), 1)
-    given = squad.estimatedDamageGiven
-    received = squad.estimatedDamageReceived
-    if given > received * 1.20:
-        squad.engagementAssessment = "favorable"
-    elif received > given * 1.20 or getattr(squad, "forceRatio", 0) > ARTILLERY_MAX_FORCE_RATIO:
+    ratio = group.estimated_force / squad.nearbyFriendlyForce
+    if ratio > ARTILLERY_MAX_FORCE_RATIO:
         squad.engagementAssessment = "unfavorable"
+        squad.avoidContact = True
+        squad.avoidanceTarget = _avoidance_destination(match, squad, group.average_position)
+    elif ratio <= 1 / coordination.ATTACK_FORCE_ADVANTAGE and group.current_count == group.estimated_count:
+        squad.engagementAssessment = "favorable"
     else:
         squad.engagementAssessment = "unclear"
 
-    squad.avoidContact = squad.engagementAssessment == "unfavorable"
-    threat = getattr(squad, "strongestObservedThreat", None)
-    squad.avoidanceTarget = (
-        _avoidance_destination(match_info, squad, threat)
-        if squad.avoidContact and threat is not None else None
+    observed = dict(group.contacts)
+    squad.strongestObservedThreat = max(
+        (target for target in contacts if id(target) in observed),
+        key=lambda target: observed[id(target)].observed_size or 2,
+        default=None,
     )
 
 
@@ -600,50 +606,33 @@ def request_reinforcement(match_info, requesting_squad, recipient_squad):
     return reinforcements.request(match_info, requesting_squad, recipient_squad)
 
 
-def _issue_artillery_call(match_info, squad):
+def _issue_artillery_call(match_info, squad, smoke_recipient=None):
     """Keep supporting equal/losing engagements, including during retreat."""
-    fire_support.update(match_info, squad)
-
-
-def _can_smoke_position(match_info, mech, weapon, position):
-    """Return whether one launcher has a loaded smoke shell that can reach."""
-    for index, ammo in enumerate(weapon.ammoTypes):
-        if ammo.payload != "smoke" or ammo.charges == 0:
-            continue
-        distance = math.dist(mech.pos, position)
-        if weapon.launcher_profile(distance, match_info, mech) is not None:
-            return index
-    return None
+    return fire_support.update(match_info, squad, smoke_recipient)
 
 
 def _issue_retreat_smoke_call(match_info, squad):
-    """Ask any in-range friendly artillery to screen a retreating squad."""
+    """Ask one available friendly artillery squad to screen a retreat."""
     if not squad.inCombat or squad.squadLead is None:
-        return
+        return None
+    from .objectives import request_support
+
     position = tuple(squad.squadLead.pos)
-    for artillery_squad in squad.team.squadsList:
-        # A retreating formation has its own fire suppressed, so it cannot
-        # provide the screening fire it is requesting.
-        if artillery_squad is squad or _fire_suppressed(artillery_squad):
+    for recipient in squad.team.squadsList:
+        if recipient is squad or recipient.fleeOrdered or _fire_suppressed(recipient):
             continue
-        for mech in artillery_squad.mechList:
-            for weapon in mech.mechClass.gunList:
-                if not weapon.isLauncher or _can_smoke_position(match_info, mech, weapon, position) is None:
-                    continue
-                artillery_squad.smokeCallPosition = position
-                artillery_squad.smokeCallTurns = 1
-                from .objectives import request_support
-                request_support(match_info, squad, artillery_squad, "Smoke", position,
-                                "Screen this squad's withdrawal with smoke at its reported position. Use smoke ammunition.")
-                _notify_player_support_request(
-                    match_info, artillery_squad,
-                    f"Smoke request from {squad.name} squad at {list(position)}.",
-                )
-                # One screen is enough; preserve the rest of the team's
-                # scarce smoke rounds for later withdrawals.
-                return
-            else:
+        for mech in list(recipient.mechList):
+            if not _fire_support_shot(match_info, mech, position=position, smoke=True,
+                                      launch=not recipient.playerControlled):
                 continue
+            if recipient.playerControlled:
+                request_support(match_info, squad, recipient, "Smoke", position,
+                                "Screen this squad's withdrawal with smoke at its reported position.")
+                _notify_player_support_request(
+                    match_info, recipient, f"Smoke request from {squad.name} squad at {list(position)}.",
+                )
+            return recipient
+    return None
 
 
 def _assign_anti_heavy_focus(squad, contacts):
@@ -667,7 +656,7 @@ def _assign_anti_heavy_focus(squad, contacts):
         return
     _, _, focus_target = min(candidates, key=lambda candidate: (candidate[0], candidate[1], candidate[2].name))
     for mech in anti_heavies:
-        if focus_target in _known_targets(mech):
+        if radar.can_receive_team_data(mech):
             squad.assignedTargets[mech] = focus_target
 
 def _attack_ordered(squad):
@@ -678,8 +667,8 @@ def _attack_ordered(squad):
     ) or (
         squad.ambushLocation is not None and squad.ambushTriggered
     ) or goal_kind in {
-        "attack", "attack_military_base", "eliminate_enemies", "reinforce",
-    }
+        "attack", "attack_military_base", "reinforce",
+    } or goal_kind == "eliminate_enemies" and squad.engagementAssessment != "unclear"
 
 
 def _fire_suppressed(squad):
@@ -720,14 +709,29 @@ def _can_sustain_direct_fire(mech):
 
 def _known_targets(mech):
     """Return only contacts the mech has received through normal sensing."""
+    radar_targets = (*mech.trackedEnemies, *mech.team.radarContacts) if radar.can_receive_team_data(mech) else mech.localRadarPositions
     return [
         target
-        for target in dict.fromkeys([*mech.directlyVisibleEnemies, *mech.trackedEnemies])
+        for target in dict.fromkeys([*mech.directlyVisibleEnemies, *radar_targets])
         if not target.destroyed and target.team is not mech.team
     ]
 
 
-def _weapon_can_fire(mech, weapon, target):
+def _direct_shot_position(match, mech, target):
+    """A relayed visual report can guide movement; firing needs sight or a radar fix."""
+    if target in mech.directlyVisibleEnemies:
+        return tuple(target.pos)
+    local = mech.localRadarPositions.get(target)
+    if local is not None and mech.localRadarRound == match.matchRound:
+        return local
+    if radar.can_receive_team_data(mech):
+        fix = mech.team.radarContacts.get(target)
+        if fix is not None and fix.get("observed_round", match.matchRound) == match.matchRound:
+            return tuple(fix["position"])
+    return None
+
+
+def _weapon_can_fire(mech, weapon, position):
     """Check shared resource and reach limits before considering a direct shot."""
     if weapon.isLauncher or weapon.hp <= 0:
         return False
@@ -735,7 +739,7 @@ def _weapon_can_fire(mech, weapon, target):
         return False
     if weapon.apCost > mech.ap or weapon.energyCost > mech.energy:
         return False
-    return weapon.maxRange is None or math.dist(mech.pos, target.pos) <= weapon.maxRange
+    return weapon.maxRange is None or math.dist(mech.pos, position) <= weapon.maxRange
 
 
 def _average_target_armor(target):
@@ -758,7 +762,7 @@ def _weapon_attacks_this_turn(mech, weapon, ap=None, energy=None):
     return max(0, attacks)
 
 
-def _weapon_damage_per_turn(match_info, mech, target, weapon, *, projected=False):
+def _weapon_damage_per_turn(match_info, mech, target, weapon, *, projected=False, position=None):
     """Estimate expected hull damage from one weapon over a full turn.
 
     The estimate deliberately mirrors live combat: random limb targeting uses
@@ -767,7 +771,7 @@ def _weapon_damage_per_turn(match_info, mech, target, weapon, *, projected=False
     a fresh turn after moving into range, so it omits the current movement
     penalty and uses the weapon's best practical accuracy ceiling.
     """
-    armor = _average_target_armor(target)
+    armor = _average_target_armor(target) if target is not None else 0
     damage = weapon.dmg - (armor / 4 if weapon.piercing else armor)
     if damage <= 0:
         return 0, 0
@@ -778,7 +782,7 @@ def _weapon_damage_per_turn(match_info, mech, target, weapon, *, projected=False
             mech, weapon, mech.mechClass.apMax, mech.mechClass.energyMax,
         )
     else:
-        low, high = weapon.hit_chance_range(match_info, mech, target, target.pos)
+        low, high = weapon.hit_chance_range(match_info, mech, target, target.pos if position is None else position)
         chance = (low + high) / 2
         attacks = _weapon_attacks_this_turn(mech, weapon)
     damage_per_attack = (chance / 100) * damage * weapon.projectileCount
@@ -787,12 +791,16 @@ def _weapon_damage_per_turn(match_info, mech, target, weapon, *, projected=False
 
 def _best_direct_shot(match_info, mech, target):
     """Return the weapon with the highest expected damage this turn."""
+    position = _direct_shot_position(match_info, mech, target)
+    if position is None:
+        return None, 0, 0
+    visual_target = target if target in mech.directlyVisibleEnemies else None
     choices = []
     for weapon in mech.mechClass.gunList:
-        if not _weapon_can_fire(mech, weapon, target):
+        if not _weapon_can_fire(mech, weapon, position):
             continue
         damage_per_turn, chance = _weapon_damage_per_turn(
-            match_info, mech, target, weapon,
+            match_info, mech, visual_target, weapon, position=position,
         )
         choices.append((damage_per_turn, chance, weapon))
     if not choices:
@@ -803,100 +811,91 @@ def _best_direct_shot(match_info, mech, target):
     return weapon, chance, expected_damage
 
 
-def _best_dps_approach(match_info, mech):
-    """Find a useful direct weapon to approach with, even across many turns.
-
-    Explicit range and accuracy both determine effective reach. Reassess
-    contacts each turn so an approach never relies on an expired contact.
-    """
-    best = None
+def _best_dps_approach(match_info, mech, *, assigned_target=None, shots=None):
+    """Find a worthwhile firing position for the assigned or chosen contact."""
     if mech.squad.manualOrder and getattr(mech.squad.currentGoal, "kind", "") != "attack":
         return None
-    targets = _known_targets(mech)
-    assigned = mech.squad.assignedTargets.get(mech)
-    if assigned in targets:
-        targets = [assigned]
+    if shots is None:
+        shots = {target: _best_direct_shot(match_info, mech, target) for target in _known_targets(mech)}
+    targets = shots if assigned_target is None else (assigned_target,)
+    best = None
     for target in targets:
-        _, _, current_dps = _best_direct_shot(match_info, mech, target)
+        position = _direct_shot_position(match_info, mech, target)
+        if position is None or math.dist(mech.pos, position) <= 1.5:
+            continue
+        _, _, current_dps = shots.get(target, (None, 0, 0))
+        visual_target = target if target in mech.directlyVisibleEnemies else None
         for weapon in mech.mechClass.gunList:
-            if weapon.isLauncher or weapon.hp <= 0:
-                continue
-            if weapon.charges is not None and weapon.charges <= 0:
-                continue
-            distance = math.dist(mech.pos, target.pos)
-            if distance <= 1.5:
+            if weapon.isLauncher or weapon.hp <= 0 or weapon.charges == 0:
                 continue
             projected_dps, _ = _weapon_damage_per_turn(
-                match_info, mech, target, weapon, projected=True,
+                match_info, mech, visual_target, weapon, projected=True,
             )
-            if projected_dps < max(1, current_dps * AI_DPS_MOVEMENT_IMPROVEMENT):
-                continue
-            candidate = (projected_dps, target, weapon)
-            if best is None or candidate[0] > best[0]:
-                best = candidate
+            if projected_dps >= max(1, current_dps * AI_DPS_MOVEMENT_IMPROVEMENT):
+                if best is None or projected_dps > best[0]:
+                    best = projected_dps, target, weapon
     return best
 
 
-def _choose_target(match_info, squad, mech):
-    """Choose the best sensed target allowed by this mech's firing doctrine."""
+def _choose_target(match_info, squad, mech, shots, assigned_target):
+    """Use the assignment if a legal shot exists, otherwise consider local options."""
     visible = set(mech.directlyVisibleEnemies)
     aggressive_fire = _attack_ordered(squad) or _direct_ammo_ratio(mech) >= AI_GOOD_AMMO_THRESHOLD
-    assigned_target = squad.manualAttackTarget or squad.assignedTargets.get(mech)
     choices = []
-    for target in _known_targets(mech):
-        weapon, chance, expected_damage = _best_direct_shot(match_info, mech, target)
-        if weapon is None:
+    for target, (weapon, chance, expected_damage) in shots.items():
+        if weapon is None or chance <= 0:
             continue
-        # A visually observed threat always merits a shot if one is possible.
-        # Broader target engagement spends reserves only at a credible chance.
         if target not in visible and (not aggressive_fire or chance < AI_FIRE_ACCURACY_THRESHOLD):
             continue
-        if target in visible and chance <= 0:
-            continue
-        choices.append((target in visible, expected_damage, chance, target, weapon))
+        if target is assigned_target:
+            return target, weapon, chance
+        position = _direct_shot_position(match_info, mech, target)
+        distance = math.dist(mech.pos, position)
+        if "anti_swarm" in mech.mechClass.roles:
+            condition = target.mechClass.condition if target in visible else 100
+            rank = (target in visible, -condition, -distance, expected_damage, chance)
+        else:
+            rank = (target in visible, expected_damage, chance, -distance)
+        choices.append((rank, target, weapon, chance))
     if not choices:
         return None, None, 0
-    if assigned_target is not None:
-        assigned_choice = next(
-            (choice for choice in choices if choice[3] is assigned_target), None,
-        )
-        if assigned_choice is not None:
-            _, _, chance, target, weapon = assigned_choice
-            return target, weapon, chance
-    if "anti_swarm" in mech.mechClass.roles:
-        # Anti-swarm fire remains opportunistic. It does not consume a leader
-        # assignment: damaged, close threats are preferable targets.
-        _, _, chance, target, weapon = max(
-            choices,
-            key=lambda choice: (
-                choice[0], -choice[3].mechClass.condition,
-                -math.dist(mech.pos, choice[3].pos), choice[1], choice[2], choice[3].name,
-            ),
-        )
-    else:
-        _, _, chance, target, weapon = max(
-            choices,
-            key=lambda choice: (
-                choice[0], choice[1], choice[2], -math.dist(mech.pos, choice[3].pos), choice[3].name,
-            ),
-        )
+    _, target, weapon, chance = max(choices, key=lambda choice: (choice[0], choice[1].name))
     return target, weapon, chance
 
 
-def _select_primary_target(squad):
-    """Give the formation one known target to approach when it is attacking."""
+def _received_attack_order(match, mech):
+    order = mech.receivedAttackOrder
+    if order is not None and match.matchRound - order[2] <= OBSERVED_GROUP_CONTACT_AGE:
+        return order
+    mech.receivedAttackOrder = None
+    return None
+
+
+def _shared_attack_fix(match, team, target, shared_visual):
+    if target in shared_visual:
+        return shared_visual[target]
+    memory = team.radarContacts.get(target)
+    if memory is not None:
+        return coordination.radar_fix(match, memory)
+    evidence = team.presence.evidence.get(("contact", id(target)))
+    if evidence is not None and match.matchRound - evidence.round <= OBSERVED_GROUP_CONTACT_AGE:
+        return evidence.position, evidence.velocity, evidence.round
+    return None
+
+
+def _select_primary_target(match, squad, contacts, shared_visual):
+    """Give the formation a shared target backed by a current or saved fix."""
     if squad.combinedAttack is not None and squad.combinedAttack.state == "attacking":
         return squad.primaryTarget
-    leader = squad.squadLead
-    contacts = [target for mech in squad.mechList for target in _known_targets(mech)]
-    contacts = list(dict.fromkeys(contacts))
-    if not contacts:
-        squad.primaryTarget = None
-        return None
-    squad.primaryTarget = min(
-        contacts,
-        key=lambda target: (math.dist(leader.pos, target.pos), target.mechClass.condition, target.name),
-    )
+    choices = []
+    for target in dict.fromkeys([*contacts, *shared_visual]):
+        position = next((point for mech in squad.mechList
+                         if (point := _direct_shot_position(match, mech, target)) is not None), None)
+        if position is None and target in shared_visual:
+            position = shared_visual[target][0]
+        if position is not None:
+            choices.append((math.dist(squad.squadLead.pos, position), target.name, target))
+    squad.primaryTarget = min(choices, key=lambda choice: choice[:2])[-1] if choices else None
     return squad.primaryTarget
 
 
@@ -931,40 +930,34 @@ def _artillery_target_position(match_info, shooter, weapon, target, fallback_pos
     return None
 
 
-def _fire_artillery_if_ordered(match_info, squad, mech):
-    """Launch one requested smoke shell or a safe offensive artillery round."""
-    smoke_position = (
-        squad.smokeCallPosition if squad.smokeCallTurns > 0 else None
-    )
+def _fire_support_shot(match_info, mech, *, target=None, position=None, smoke=False, launch=True):
+    """Select a usable payload and optionally launch it using current resources."""
+    payloads = {"smoke"} if smoke else {"explosive", "incendiary"}
+    if mech not in match_info.entities or not radar.can_receive_team_data(mech):
+        return False
     for weapon in mech.mechClass.gunList:
-        if not weapon.isLauncher:
-            continue
-        if weapon.hp <= 0 or weapon.apCost > mech.ap or weapon.energyCost > mech.energy:
+        if not weapon.isLauncher or weapon.hp <= 0:
             continue
         if weapon.apCost > mech.ap or weapon.energyCost > mech.energy:
             continue
-
-        # Smoke has priority: the requesting squad is actively withdrawing,
-        # whereas an offensive call can wait for the next artillery pass.
-        if smoke_position is not None:
-            smoke_index = _can_smoke_position(
-                match_info, mech, weapon, smoke_position,
-            )
-            if smoke_index is not None:
-                weapon.select_ammo(smoke_index)
-                if weapon.launchAt(match_info, smoke_position, shooter=mech):
-                    return True
-
-        target = squad.artilleryCallTarget
-        if target is None or target.destroyed:
-            continue
+        original_ammo = weapon.selectedAmmoIndex
         for index, ammo in enumerate(weapon.ammoTypes):
-            if ammo.payload not in {"explosive", "incendiary"} or ammo.charges == 0:
+            if ammo.payload not in payloads or ammo.charges == 0:
                 continue
             weapon.select_ammo(index)
-            position = _artillery_target_position(match_info, mech, weapon, target, squad.artilleryCallPosition)
-            if position is not None and weapon.launchAt(match_info, position, shooter=mech):
+            aim = list(position) if position is not None else None
+            if target is not None:
+                aim = _artillery_target_position(match_info, mech, weapon, target, aim)
+            if aim is None or weapon.launcher_profile(math.dist(mech.pos, aim), match_info, mech) is None:
+                continue
+            if not _artillery_position_is_safe(match_info, mech, weapon, aim):
+                continue
+            if launch and weapon.launchAt(match_info, aim, shooter=mech):
                 return True
+            if not launch:
+                weapon.select_ammo(original_ammo)
+                return True
+        weapon.select_ammo(original_ammo)
     return False
 
 
@@ -979,6 +972,30 @@ def execute_squad_combat(match_info, squad=None):
     return fired
 
 
+def _fire_while_waiting_for_support(match_info, squad):
+    """Take at most one safe opportunity shot per mech while the team closes."""
+    order = squad.combinedAttack
+    if (match_info.matchRound < order.join_rounds[squad]
+            or squad.damageReceived > order.starting_damage[squad] or _fire_suppressed(squad)):
+        return []
+    fired = []
+    for mech in list(squad.mechList):
+        visible = [target for target in mech.directlyVisibleEnemies if target in match_info.entities]
+        threats = [*order.target_positions.values(), *(item.position for _, item in order.observed_group.contacts),
+                   *(target.pos for target in visible)]
+        if any(math.dist(mech.pos, point) <= coordination.WAIT_CONTACT_RADIUS for point in threats):
+            continue
+        for target in visible:
+            if id(target) not in order.target_positions:
+                continue
+            weapon, chance, damage = _best_direct_shot(match_info, mech, target)
+            if weapon is not None and chance >= AI_APPROACH_ACCURACY_THRESHOLD and damage > 0:
+                if weapon.shootAt(match_info, target.pos, shooter=mech):
+                    fired.append(mech)
+                    break
+    return fired
+
+
 def _execute_squad_combat(match_info, squad=None):
     """Run one bounded, visibility-limited combat pass for a non-player squad.
 
@@ -990,6 +1007,7 @@ def _execute_squad_combat(match_info, squad=None):
     squad = squad or match_info.pov.squad
     if not squad.mechList:
         return []
+    squad.updateSpreadFormation(match_info)
     reinforcements.prepare(match_info, squad)
     if match_info.raidObjective is not None:
         match_info.raidObjective.update_defense(match_info, squad.team)
@@ -1000,8 +1018,6 @@ def _execute_squad_combat(match_info, squad=None):
         squad.combinedAttack = None
         if ambush.waiting(squad):
             squad.releaseAmbush()
-    from .fire_missions import execute as execute_fire_missions
-    plotted_shooters = execute_fire_missions(match_info, squad) if not squad.playerControlled and not urgent else set()
     if not squad.playerControlled:
         coordination.plan(match_info, squad.team)
         if coordination.waiting(squad):
@@ -1020,20 +1036,23 @@ def _execute_squad_combat(match_info, squad=None):
                     continue
                 if retreating or not _fire_suppressed(squad) or ability.aiDuringFireSuppression:
                     ability.try_ai_use(match_info, mech, retreating=retreating)
+    smoke_recipient = None
     if squad.combatPosture == "retreat" and squad.inCombat:
-        _issue_retreat_smoke_call(match_info, squad)
+        smoke_recipient = _issue_retreat_smoke_call(match_info, squad)
     if squad.playerControlled or _fire_suppressed(squad):
         if not squad.playerControlled:
             reinforcements.consider(match_info, squad, list(dict.fromkeys(
                 target for mech in squad.mechList for target in _known_targets(mech))))
-            _issue_artillery_call(match_info, squad)
+            _issue_artillery_call(match_info, squad, smoke_recipient)
         return []
     if urgent:
         reinforcements.consider(match_info, squad, list(dict.fromkeys(
             target for mech in squad.mechList for target in _known_targets(mech))))
-        _issue_artillery_call(match_info, squad)
+        _issue_artillery_call(match_info, squad, smoke_recipient)
         return []
-    plotted_shooters.update(recon.scout_fire(match_info, squad))
+    if coordination.waiting_for_support(match_info, squad):
+        return _fire_while_waiting_for_support(match_info, squad)
+    artillery_shooters = recon.scout_fire(match_info, squad)
 
     contacts = list(dict.fromkeys(
         target for mech in squad.mechList for target in _known_targets(mech)
@@ -1042,74 +1061,109 @@ def _execute_squad_combat(match_info, squad=None):
     if squad.manualOrder and squad.manualAttackTarget in contacts:
         incoming_artillery_call = squad.manualAttackTarget
     squad.assignedTargets = {}
-    _assess_enemy_force(match_info, squad, contacts)
-    _review_engagement(match_info, squad, contacts)
+    _assess_engagement(match_info, squad, contacts)
     reinforcements.consider(match_info, squad, contacts)
-    _issue_artillery_call(match_info, squad)
+    artillery_shooters.update(_issue_artillery_call(match_info, squad, smoke_recipient))
     if squad.avoidContact:
         squad.primaryTarget = None
         return []
 
-    if incoming_artillery_call is not None:
-        squad.artilleryCallTarget = incoming_artillery_call
-        squad.artilleryCallSource = squad.artilleryCallPosition = None
-        squad.artilleryCallTurns = 1
-
+    shared_visual = {
+        target: coordination.visual_fix(match_info, target) for target in {
+            enemy for ally in squad.team.squadsList for observer in ally.mechList
+            if radar.can_send_team_data(observer)
+            for enemy in observer.directlyVisibleEnemies if enemy in match_info.entities
+        }
+    }
     _assign_anti_heavy_focus(squad, contacts)
-    primary_target = _select_primary_target(squad)
+    primary_target = _select_primary_target(match_info, squad, contacts, shared_visual)
     approach_targets = []
     fired = []
+    order = squad.combinedAttack
+    follows_group = order is not None and order.observed_group is not None
+    can_advance = not (follows_group or squad.spreadFormation) and (
+        squad.engagementAssessment != "unclear" or _attack_ordered(squad)
+    )
+    if squad.manualOrder and getattr(squad.currentGoal, "kind", "") != "attack":
+        can_advance = False
+    committed = _attack_ordered(squad) or squad.engagementAssessment == "favorable"
     for mech in list(squad.mechList):
         mech.approachTarget = None
         mech.approachWeapon = None
-        target, weapon, _ = _choose_target(match_info, squad, mech)
-        approach = _best_dps_approach(match_info, mech)
+        if (squad.spreadFormation and mech is not squad.squadLead and mech.mp > 0
+                and _can_begin_movement(mech, squad.movementMode)
+                and any(other is not mech and math.dist(mech.pos, other.pos) < SPREAD_SPACING
+                        for other in squad.mechList)):
+            # Keep this follower's AP available to open the gap during movement.
+            continue
+        # Fire selection and approach evaluation use the same pre-action scores.
+        shots = {contact: _best_direct_shot(match_info, mech, contact) for contact in _known_targets(mech)}
+        received = _received_attack_order(match_info, mech)
+        assigned = received[0] if received is not None else None
+        if radar.can_receive_team_data(mech):
+            order_target = squad.manualAttackTarget or squad.assignedTargets.get(mech)
+            if order_target is None and (follows_group or committed and can_advance
+                                         and not any(shot[0] for shot in shots.values())):
+                order_target = primary_target
+            if order_target is not None:
+                fix = _shared_attack_fix(match_info, squad.team, order_target, shared_visual)
+                if fix is not None:
+                    received = (order_target, coordination.projected_position(match_info, fix), fix[2])
+                    mech.receivedAttackOrder = received
+                elif received is not None and received[0] is not order_target:
+                    mech.receivedAttackOrder = received = None
+                assigned = order_target if order_target in shots or (received and received[0] is order_target) else None
+            elif any(shot[0] for shot in shots.values()):
+                assigned = None
+        if assigned is not None:
+            squad.assignedTargets[mech] = assigned
+        else:
+            squad.assignedTargets.pop(mech, None)
+        target, weapon, _ = _choose_target(match_info, squad, mech, shots, assigned)
+        intended_target = assigned or target
+        approach = _best_dps_approach(match_info, mech, assigned_target=intended_target, shots=shots) if can_advance else None
         if approach is not None:
             _, approach_target, approach_weapon = approach
             # Preserve AP for the move. Firing a weak sidearm first would
             # repeatedly prevent a melee or short-range weapon from closing.
             mech.approachTarget = approach_target
             mech.approachWeapon = approach_weapon
+            squad.assignedTargets.setdefault(mech, approach_target)
             approach_targets.append(approach_target)
             target = weapon = None
+        elif (can_advance and assigned is not None and received is not None and received[0] is assigned
+              and _direct_shot_position(match_info, mech, assigned) is None):
+            mech.approachTarget = assigned
+            approach_targets.append(assigned)
         if _attack_ordered(squad):
-            for contact in _known_targets(mech):
-                _, contact_chance, _ = _best_direct_shot(match_info, mech, contact)
+            for contact, (_, contact_chance, _) in shots.items():
                 if contact_chance < AI_APPROACH_ACCURACY_THRESHOLD:
                     approach_targets.append(contact)
         sustain_fire = _can_sustain_direct_fire(mech)
         while target is not None:
             squad.assignedTargets.setdefault(mech, target)
-            if not weapon.shootAt(match_info, target.pos, shooter=mech):
+            position = _direct_shot_position(match_info, mech, target)
+            if position is None or not weapon.shootAt(match_info, list(position), shooter=mech):
                 break
             if mech not in fired:
                 fired.append(mech)
             if not sustain_fire:
                 break
-            target, weapon, _ = _choose_target(match_info, squad, mech)
-        if mech not in plotted_shooters:
-            _fire_artillery_if_ordered(match_info, squad, mech)
+            # The shot changed resources and may have altered the target.
+            shots = {contact: _best_direct_shot(match_info, mech, contact) for contact in _known_targets(mech)}
+            target, weapon, _ = _choose_target(match_info, squad, mech, shots, squad.assignedTargets[mech])
+        if incoming_artillery_call is not None and mech not in artillery_shooters:
+            _fire_support_shot(match_info, mech, target=incoming_artillery_call)
     if squad.engagementAssessment == "favorable":
         squad.primaryTarget = getattr(squad, "strongestObservedThreat", None)
     elif _attack_ordered(squad) or approach_targets:
-        squad.primaryTarget = min(
-            dict.fromkeys(approach_targets),
-            key=lambda target: (
-                math.dist(squad.squadLead.pos, target.pos),
-                target.mechClass.condition, target.name,
-            ),
-            default=None,
-        )
+        leader_target = squad.assignedTargets.get(squad.squadLead)
+        if leader_target in approach_targets:
+            squad.primaryTarget = leader_target
+        else:
+            squad.primaryTarget = primary_target if primary_target in approach_targets else next(iter(approach_targets), None)
     else:
         squad.primaryTarget = None
-    if squad.artilleryCallTurns:
-        squad.artilleryCallTurns -= 1
-        if squad.artilleryCallTurns == 0:
-            fire_support.clear_shot(squad)
-    if squad.smokeCallTurns:
-        squad.smokeCallTurns -= 1
-        if squad.smokeCallTurns == 0:
-            squad.smokeCallPosition = None
     if squad.combinedAttack is not None:
         coordination.update(match_info, squad.team)
     return fired
@@ -1251,21 +1305,6 @@ def _nearest_roadway(match_info, position):
     return _nearest_location(position, roads) if roads else None
 
 
-def _formation_status(position, leader_position, teammate_positions, leader_range):
-    """Return leader-tether and teammate-spacing results for one position."""
-    leader_distance = math.dist(position, leader_position)
-    nearest_teammate = min(
-        (math.dist(position, teammate_position) for teammate_position in teammate_positions),
-        default=float("inf"),
-    )
-    return (
-        leader_distance <= leader_range,
-        FORMATION_SPACING <= nearest_teammate <= MAX_TEAMMATE_DISTANCE,
-        leader_distance,
-        nearest_teammate,
-    )
-
-
 def _leader_needs_regroup(squad, leader_range, match_info=None):
     """Return whether any follower needs range or spacing correction."""
     leader = squad.squadLead
@@ -1273,57 +1312,89 @@ def _leader_needs_regroup(squad, leader_range, match_info=None):
     for mech in squad.mechList:
         if mech is leader:
             continue
-        teammates = [other.pos for other in squad.mechList if other is not mech]
-        within_range, spaced, _, nearest = _formation_status(
-            mech.pos, leader.pos, teammates, leader_range,
-        )
+        nearest = min(math.dist(mech.pos, other.pos) for other in squad.mechList if other is not mech)
         # Road patrols may file close together on narrow roads. Applying
         # off-road spacing here can leave the leader waiting indefinitely.
-        if not within_range or nearest > MAX_TEAMMATE_DISTANCE or (not spaced and not road_patrol):
+        max_spacing = SPREAD_TEAMMATE_DISTANCE if squad.spreadFormation else MAX_TEAMMATE_DISTANCE
+        too_close = nearest < FORMATION_SPACING and not road_patrol
+        if math.dist(mech.pos, leader.pos) > leader_range or nearest > max_spacing or too_close:
             return True
         if match_info is not None and tuple(mech.pos) not in formation_area(match_info, mech, leader_range):
             return True
     return False
 
 
-def _move_into_weapon_range(match_info, mech, movement_mode):
+def _leader_step_keeps_formation(squad, position, leader_range):
+    """Keep off-road followers one step inside the leader's hard tether."""
+    preferred_range = preferred_formation_radius(leader_range) + int(squad.spreadFormation)
+    advance_range = min(leader_range, preferred_range + math.sqrt(2))
+    teammate_distance = SPREAD_TEAMMATE_DISTANCE if squad.spreadFormation else PREFERRED_TEAMMATE_DISTANCE
+    distances = [math.dist(mech.pos, position) for mech in squad.mechList if mech is not squad.squadLead]
+    return not distances or (max(distances) <= advance_range
+                             and min(distances) <= teammate_distance + math.sqrt(2))
+
+
+def _move_into_weapon_range(match_info, mech, movement_mode, *, leader_range=None, follower_range=None):
     """Close over successive turns until the chosen weapon is effective."""
     if getattr(mech.squad.currentGoal, "kind", "") == "return_to_defend" and not _attack_ordered(mech.squad):
         return []
     target = getattr(mech, "approachTarget", None)
     weapon = getattr(mech, "approachWeapon", None)
-    if (
-        target not in match_info.entities
-        or target not in _known_targets(mech)
-        or weapon is None
-        or not _can_begin_movement(mech, movement_mode)
-    ):
+    if target is None or not _can_begin_movement(mech, movement_mode):
         return []
+    position = _direct_shot_position(match_info, mech, target) if target in match_info.entities else None
+    if position is None:
+        received = _received_attack_order(match_info, mech)
+        if received is None or received[0] is not target:
+            return []
+        from .formation import destination_route
+        floor = _energy_floor(mech, movement_mode)
+        route = destination_route(match_info, mech, received[1], mech.mechClass.energyMax - floor, stop_radius=1)
+        moved = []
+        for step in route:
+            if leader_range is not None and (
+                _leader_needs_regroup(mech.squad, leader_range, match_info)
+                or not _leader_step_keeps_formation(mech.squad, step, leader_range)
+            ):
+                break
+            if follower_range is not None and math.dist(step, mech.squad.squadLead.pos) > follower_range:
+                break
+            cost, reason = mech.moveCostTo(match_info, step)
+            if reason or mech.energy - cost < floor or not mech.moveTo(match_info, step, announce=False):
+                break
+            moved.append(mech)
+        return moved
+    if weapon is None:
+        return []
+    visual_target = target if target in mech.directlyVisibleEnemies else None
     moved = []
     while True:
+        if leader_range is not None and _leader_needs_regroup(mech.squad, leader_range, match_info):
+            break
         # Compare stationary, full-turn output so movement penalties and AP
         # already spent walking cannot make a mech chase forever.
         preview = copy.copy(mech)
         preview.speed = 0
         preview.ap = mech.mechClass.apMax
         preview.energy = mech.mechClass.energyMax
-        current_dps, _ = _weapon_damage_per_turn(match_info, preview, target, weapon)
+        current_dps, _ = _weapon_damage_per_turn(match_info, preview, visual_target, weapon, position=position)
         ideal_dps, _ = _weapon_damage_per_turn(
-            match_info, preview, target, weapon, projected=True,
+            match_info, preview, visual_target, weapon, projected=True,
         )
-        in_range = weapon.maxRange is None or math.dist(mech.pos, target.pos) <= weapon.maxRange
+        in_range = weapon.maxRange is None or math.dist(mech.pos, position) <= weapon.maxRange
         if in_range and current_dps * AI_DPS_MOVEMENT_IMPROVEMENT >= ideal_dps:
             break
-        current_distance = math.dist(mech.pos, target.pos)
+        current_distance = math.dist(mech.pos, position)
         candidates = [
-            (math.dist(position, target.pos), energy_cost, position)
-            for position, energy_cost in _legal_steps(match_info, mech, movement_mode)
+            (math.dist(step, position), energy_cost, step)
+            for step, energy_cost in _legal_steps(match_info, mech, movement_mode)
         ]
-        candidates = [candidate for candidate in candidates if candidate[0] < current_distance]
+        candidates = [candidate for candidate in candidates if candidate[0] < current_distance
+                      and (leader_range is None or _leader_step_keeps_formation(mech.squad, candidate[2], leader_range))]
         if not candidates:
             break
-        _, _, position = min(candidates, key=lambda candidate: (candidate[0], candidate[1], candidate[2]))
-        if not mech.moveTo(match_info, position, announce=False):
+        _, _, step = min(candidates, key=lambda candidate: (candidate[0], candidate[1], candidate[2]))
+        if not mech.moveTo(match_info, step, announce=False):
             break
         moved.append(mech)
     return moved
@@ -1345,9 +1416,11 @@ def _squad_ready_to_advance(squad):
 def _move_leader(match_info, squad, leader_range, roadway_only):
     """Advance the leader until it reaches its reserve, goal, or regroup hold."""
     leader = squad.squadLead
-    approach_moves = _move_into_weapon_range(match_info, leader, squad.movementMode)
-    if approach_moves:
-        return approach_moves
+    if not squad.spreadFormation:
+        approach_moves = _move_into_weapon_range(match_info, leader, squad.movementMode,
+                                                leader_range=None if roadway_only else leader_range)
+        if approach_moves:
+            return approach_moves
     if not _squad_ready_to_advance(squad):
         return []
     moved = []
@@ -1356,13 +1429,30 @@ def _move_leader(match_info, squad, leader_range, roadway_only):
         destination = _leader_destination(match_info, squad)
         if destination is None or _leader_needs_regroup(squad, leader_range, match_info):
             return moved
+        staging = coordination.waiting(squad) and squad.combinedAttack.rally_point is not None
+        waiting_for_support = (radar.can_receive_team_data(leader)
+                               and coordination.waiting_for_support(match_info, squad))
+        approach = waiting_for_support and destination == coordination.projected_group_position(
+            match_info, squad.combinedAttack.observed_group,
+        )
+        radius = (coordination.RALLY_RADIUS if staging else
+                  coordination.COORDINATED_APPROACH_RADIUS if approach else 0)
         route = destination_route(
             match_info, leader, destination,
             leader.mechClass.energyMax - _energy_floor(leader, squad.movementMode),
+            stop_radius=radius,
         )
         for position in route:
-            if _leader_needs_regroup(squad, leader_range, match_info):
+            if (_leader_needs_regroup(squad, leader_range, match_info)
+                    or not _leader_step_keeps_formation(squad, position, leader_range)):
                 break
+            if waiting_for_support:
+                order = squad.combinedAttack
+                contacts = [*order.target_positions.values(), *(item.position for _, item in order.observed_group.contacts)]
+                next_distance = min(math.dist(position, contact) for contact in contacts)
+                if (next_distance <= coordination.WAIT_CONTACT_RADIUS
+                        and next_distance < min(math.dist(leader.pos, contact) for contact in contacts)):
+                    break
             energy, reason = leader.moveCostTo(match_info, position)
             if reason or leader.energy - energy < _energy_floor(leader, squad.movementMode):
                 break
@@ -1437,73 +1527,56 @@ def _move_follower(match_info, squad, mech, leader_range, roadway_only):
     moved = []
     if mech.ap <= 0 or mech.mp <= 0:
         return moved
-    approach_moves = _move_into_weapon_range(match_info, mech, squad.movementMode)
-    if approach_moves:
-        return approach_moves
+    spread = squad.spreadFormation and not squad.playerControlled
+    if not spread:
+        approach_moves = _move_into_weapon_range(match_info, mech, squad.movementMode,
+                                                follower_range=preferred_formation_radius(leader_range))
+        if approach_moves:
+            return approach_moves
     # This includes close-together units: spacing is kept even while another
     # follower is catching up, so the formation does not pile up at the lead.
     if not _can_begin_movement(mech, squad.movementMode):
         return moved
-    if roadway_only and _is_roadway(match_info, leader.pos):
+    on_road = roadway_only and _is_roadway(match_info, leader.pos)
+    if on_road:
         # Share the column rules with player auto-travel: road followers
         # close without off-road spacing and stay on the connected road.
         from .travel import _follow_road, _road_distances
-        return _follow_road(match_info, squad, mech, _road_distances(match_info, leader))
+        if not spread:
+            return _follow_road(match_info, squad, mech, _road_distances(match_info, leader))
+    from .formation import catchup_route
+
     nearest = min(math.dist(mech.pos, other.pos) for other in squad.mechList if other is not mech)
-    area = formation_area(match_info, mech, leader_range)
-    if tuple(mech.pos) not in area or nearest > MAX_TEAMMATE_DISTANCE:
-        from .formation import catchup_route
-        route = catchup_route(match_info, squad, mech, leader_range, area)
-        for position in route:
-            energy, reason = mech.moveCostTo(match_info, position)
-            if reason or mech.energy - energy < _energy_floor(mech, squad.movementMode):
-                break
-            if not mech.moveTo(match_info, position, announce=False):
-                break
-            moved.append(mech)
-            if mech.destroyed:
-                break
+    min_spacing = SPREAD_SPACING if spread else FORMATION_SPACING
+    teammate_distance = SPREAD_TEAMMATE_DISTANCE if spread else PREFERRED_TEAMMATE_DISTANCE
+    preferred_range = preferred_formation_radius(leader_range) + int(spread)
+    closest_follower = min((other for other in squad.mechList if other is not leader),
+                           key=lambda other: math.dist(other.pos, leader.pos))
+    if mech is closest_follower:
+        preferred_range = min(preferred_range, teammate_distance)
+    preferred_area = formation_area(match_info, mech, preferred_range)
+    if tuple(mech.pos) in preferred_area and min_spacing <= nearest <= teammate_distance:
         return moved
-    while True:
-        teammate_positions = [
-            teammate.pos for teammate in squad.mechList if teammate is not mech
-        ]
-        current = _formation_status(mech.pos, leader.pos, teammate_positions, leader_range)
-        if current[0] and current[1]:
+    route = catchup_route(match_info, squad, mech, preferred_range, preferred_area,
+                          teammate_range=teammate_distance, min_spacing=min_spacing)
+    if not route:
+        if on_road:
+            return _follow_road(match_info, squad, mech, _road_distances(match_info, leader))
+        # Use the full tether when terrain leaves no space in the tighter formation.
+        area = formation_area(match_info, mech, leader_range)
+        fallback_distance = SPREAD_TEAMMATE_DISTANCE if spread else MAX_TEAMMATE_DISTANCE
+        if tuple(mech.pos) in area and FORMATION_SPACING <= nearest <= fallback_distance:
+            return moved
+        route = catchup_route(match_info, squad, mech, leader_range, area, teammate_range=fallback_distance)
+    for position in route:
+        energy, reason = mech.moveCostTo(match_info, position)
+        if reason or mech.energy - energy < _energy_floor(mech, squad.movementMode):
             break
-
-        candidates = []
-        for position, energy_cost in _legal_steps(
-            match_info, mech, squad.movementMode, roadway_only, squad.patrolRoute,
-        ):
-            status = _formation_status(position, leader.pos, teammate_positions, leader_range)
-            candidates.append((status, energy_cost, position))
-        if not candidates:
-            break
-
-        valid = [candidate for candidate in candidates if candidate[0][0] and candidate[0][1]]
-        if valid:
-            _, _, position = min(
-                valid,
-                key=lambda candidate: (
-                    candidate[1], -candidate[0][3], candidate[0][2], candidate[2],
-                ),
-            )
-        else:
-            # Constrained ground may make perfect spacing impossible. Favor a
-            # position inside leader range, then the best available separation.
-            _, _, position = max(
-                candidates,
-                key=lambda candidate: (
-                    candidate[0][0],
-                    -max(0, candidate[0][2] - leader_range),
-                    -max(0, FORMATION_SPACING - candidate[0][3], candidate[0][3] - MAX_TEAMMATE_DISTANCE),
-                    -candidate[1], -candidate[0][2],
-                ),
-            )
         if not mech.moveTo(match_info, position, announce=False):
             break
         moved.append(mech)
+        if mech.destroyed:
+            break
     return moved
 
 
@@ -1542,6 +1615,7 @@ def _execute_squad_movement(match_info, squad=None):
     squad = squad or match_info.pov.squad
     if squad.playerControlled or not squad.mechList or squad.squadLead is None:
         return []
+    squad.updateSpreadFormation(match_info)
     reinforcements.prepare(match_info, squad)
     if match_info.raidObjective is not None:
         match_info.raidObjective.update_defense(match_info, squad.team)

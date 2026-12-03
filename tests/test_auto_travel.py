@@ -71,7 +71,7 @@ class AutoTravelTests(unittest.TestCase):
     def test_units_in_formation_hold_and_exhausted_units_do_not_move(self):
         followers = self.squad.mechList[1:]
         self.leader.pos = [20, 20]
-        for mech, position in zip(followers, ([17, 17], [17, 23], [23, 17], [3, 20])):
+        for mech, position in zip(followers, ([18, 18], [18, 22], [24, 18], [3, 20])):
             mech.pos = list(position)
         followers[-1].ap = 0
         starts = [list(mech.pos) for mech in followers]

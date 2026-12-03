@@ -45,8 +45,9 @@ back to its standing orders.
 
 Fire support is renewed every combat turn while the caller faces roughly
 equal force or assesses the engagement as unclear/losing, including during
-retreat. Any friendly artillery with suitable ammunition and range can answer;
-there is no half-ammunition cutoff. Calls stop when combat ends or becomes
+retreat. AI artillery launches on the caller's turn if it has enough AP and
+energy and suitable ammunition in range. Shells retain their normal flight
+times. Calls stop when combat ends or becomes
 favorable. Lost visual/radar contact retains only the last reported target
 position. Smoke screens retain priority, and lead/friendly-blast checks still
 apply. Player recipients receive one critical warning per active call.
@@ -84,6 +85,23 @@ flags or the AI's own knowledge. Each squad retains its last 200 decision entrie
 
 ## Enemy-presence estimates
 
+The radar and enemy-order debug panels list observed groups with average
+position, course, spread, and estimated unit count. Recent visual and radar
+fixes contribute for up to two rounds. Contacts within 11 tiles link together,
+so a patrol column or squads gathered at a rally can form a single group.
+Groups merge when their contacts link up and split as updated sightings
+show them separating. Force estimates use observed classes
+and a Class 2 baseline for unclassified contacts. Engagement assessment
+compares the strongest nearby group with available friendly force.
+
+A mech can approach a predicted position received from a teammate even before
+it can see the target itself. Direct fire requires personal sight or a current
+radar fix. The AI reuses shot scores when choosing whether to fire or move and
+rechecks them after firing. The helm's `shareData` stat controls sending,
+while the mech's `receiveTeamData` flag controls receiving. Loss of reception
+preserves local sensors and the last received attack position until its
+two-round observation window expires.
+
 All game modes use a shared team enemy-presence model. Sightings and radar fixes
 seed cached 5×5-region suspicion scores; sounds and unknown-source hits seed
 broader uncertain areas. Last-known positions disperse by three movement steps
@@ -92,9 +110,23 @@ model stores snapshots and never follows hidden live enemy positions. Empty
 visual coverage reduces suspicion; radar misses only reduce estimates for a
 signature the scan could detect. Terrain reveal alone does not clear suspicion.
 
+Gunfire and passive radar bearings also seed broad search areas. Observations
+from different positions raise suspicion where those areas overlap.
+
+AI squads can assemble for a combined attack on a currently observed enemy
+group. The planner aims for a 50% force advantage by recruiting nearby eligible
+squads. It can stage an attack at parity if it cannot reach that advantage.
+Squads normally rally first. A group threatening a relevant objective or
+already between combat squads can trigger an attack from current positions.
+Planned entry rounds can differ by up to two. While support is still closing,
+squads avoid close contact and take only high-confidence shots at range if
+they have taken no damage since the order. An attack underway can continue at parity.
+Both attack modes lead moving groups using observed group velocity. With lost
+contact, movement extrapolates at most three rounds from the last observation.
+
 Once enemy presence is known and the whole team is out of combat, normal AI
 patrols prioritize distinct suspected regions, balancing suspicion against travel
-distance. After evidence fades they search stale/unseen ground. Fixed guards,
+distance and the observed course of recently lost groups. Fixed guards,
 ambushes, attacks, recalls, reinforcement responses and player orders retain
 priority. In the map debug menu, `'h'` cycles each team's heat view and off:
 digits 1–9 mean increasing suspicion, not probabilities; dots mean no estimate.
@@ -143,14 +175,11 @@ automatically returns to manual control.
 
 For a **Fire Mission**, open `sq` → `'o'` AI Orders, select a squad, then `'g'`.
 Its artillery mech carrying the most ammunition opens in the launcher fire
-menu. Use `'u'` to switch artillery units and `'w'` to switch launchers; ammo,
-coordinates, tracked targets and lead controls work as usual. Confirming plots
-one shot for that mech's next AI squad turn, with no out-of-turn AP or ammo cost.
-The menu stays open after each confirmed shot: choose more payloads/locations,
-or repeat the last location with Enter/`f`, then press `'x'` to finish. Each
-plotted round is retained; the queue checks remaining ammunition and the mech's
-AP/energy capacity. Direct-fire and ordinary launcher menus also stay open
-until cancelled, spending actual resources for each confirmed shot.
+menu. Use `'u'` to switch artillery units and `'w'` to switch launchers.
+Confirming fires immediately using that mech's remaining AP, energy and
+ammunition. If the mech has already spent its AP, it cannot fire. The menu
+stays open after each shot. Choose another payload or location, repeat the last
+location with Enter/`f`, or press `'x'` to finish.
 All player-owned squads,
 including delegated AI squads, act before enemy squads each round.
 Launcher flight times count match rounds, not individual squad handoffs: a
@@ -163,8 +192,8 @@ staging and ordinary formation holds, using available movement down to the
 double-time reserve floor. Manual squads receive a critical warning instead of
 being moved automatically. Audible weapons give an eight-way direction and an
 estimated search waypoint, never a hidden shooter's exact coordinates. Scouts,
-sensors and skirmishers investigate the least-recently observed nearby areas;
-revealed terrain is separate from actual visual-observation timestamps.
+sensors and skirmishers investigate regions supported by contact or sound
+evidence. Revealed terrain is separate from actual visual-observation timestamps.
 During an active search, available AI artillery can fire scouting payloads to
 reveal stale areas, with a team cooldown and duplicate-area suppression. These
 payloads reveal nothing until they land normally. Explicit player orders and
@@ -175,8 +204,13 @@ squad leader manually; after each move the other mechs use normal formation
 rules, AP, MP and energy reserves to follow. When the leader is on a road or
 tunnel, followers join that road and use road-following without minimum spacing.
 Warnings appear when any mech drops below 50% energy or a follower lags beyond
-the leader's fixed 10-tile formation range. Each mech also stays within five
-tiles of its nearest teammate, retaining three-tile minimum spacing off-road.
+the leader's fixed 10-tile formation range. Off-road followers aim to stay within
+seven tiles of the leader and three to four tiles from their nearest teammate.
+The closest follower aims to stay within four tiles of the leader.
+The wider tether remains available where terrain constrains the formation.
+AI squad leaders order wider spacing after a squad member sees or is caught in
+a blast. The squad aims for five to seven tiles between nearest teammates and
+tightens again after three rounds without a confirmed blast or enemy engagement.
 Formation cells must also connect to the leader over traversable ground;
 standing nearby on the opposite riverbank does not count. AI move orders use
 terrain-aware routes and can detour away from a destination to reach a bridge,

@@ -84,7 +84,7 @@ def auto_lead_available(match_info, observer, target):
     """Require team sight or a fully identified radar track for auto lead."""
     return target is not None and (
         radar.team_has_visual_contact(observer, target)
-        or radar.can_aim_at_contact(observer, match_info, target)
+        or target in observer.team.radarContacts and radar.can_aim_at_contact(observer, match_info, target)
     )
 
 

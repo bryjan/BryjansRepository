@@ -1,4 +1,4 @@
-"""Queued fire missions use the chosen artillery unit's actual squad turn."""
+"""Fire missions launch on confirmation using the artillery unit's current resources."""
 
 import random
 import unittest
@@ -10,7 +10,6 @@ from mechgame.entities import Entity, Pilot
 from mechgame.teams import Squad
 from mechgame import fire_missions, squad_orders
 from mechgame.commands.orders import fireMissionMenu
-from mechgame.ai import execute_squad_combat
 
 
 class FireMissionTests(unittest.TestCase):
@@ -38,46 +37,42 @@ class FireMissionTests(unittest.TestCase):
         self.assertEqual(selected, [self.units[1], self.units[0]])
         self.assertIs(self.match.pov, self.original_pov)
 
-    def test_launcher_menu_queues_without_spending_out_of_turn(self):
+    def test_launcher_menu_fires_without_changing_squad_turn(self):
         mech = self.units[1]
         launcher = mech.mechClass.gunList[0]
         ammo = launcher.selected_ammo.charges
         ap = mech.ap
+        energy = mech.energy
         with patch("builtins.input", side_effect=["c", "25,10", "", "x"]), patch("mechgame.commands.firing.pv.printPOV"), patch("builtins.print"):
             fireMissionMenu(self.match, self.squad)
-        self.assertEqual(len(self.squad.fireMissions), 1)
-        self.assertEqual(self.squad.fireMissions[0].position, (25, 10))
-        self.assertEqual(mech.ap, ap)
-        self.assertEqual(launcher.selected_ammo.charges, ammo)
-        self.assertEqual(self.match.pendingImpacts, [])
-        self.assertFalse(self.match.turnEnded)
-        self.assertIs(self.match.pov, self.original_pov)
-        execute_squad_combat(self.match, self.squad)
         self.assertEqual(mech.ap, ap - launcher.apCost)
+        self.assertEqual(mech.energy, energy - launcher.energyCost)
         self.assertEqual(launcher.selected_ammo.charges, ammo - 1)
         self.assertEqual(len(self.match.pendingImpacts), 1)
-        self.assertEqual(self.squad.fireMissions, [])
+        self.assertFalse(self.match.turnEnded)
+        self.assertIs(self.match.pov, self.original_pov)
 
-    def test_cancel_restores_player_view_without_queueing(self):
+    def test_cancel_restores_player_view_without_firing(self):
         with patch("builtins.input", return_value="x"), patch("mechgame.commands.firing.pv.printPOV"), patch("builtins.print"):
             fireMissionMenu(self.match, self.squad)
         self.assertIs(self.match.pov, self.original_pov)
-        self.assertEqual(self.squad.fireMissions, [])
+        self.assertEqual(self.match.pendingImpacts, [])
 
-    def test_multiple_payloads_and_locations_remain_queued_until_cancel(self):
+    def test_multiple_payloads_fire_until_ap_is_spent(self):
         mech = self.units[1]
         launcher = mech.mechClass.gunList[0]
+        initial_ammo = [ammo.charges for ammo in launcher.ammoTypes[:2]]
         with patch("builtins.input", side_effect=["c", "25,10", "", "a", "2", "", "c", "26,10", "", "x"]), patch("mechgame.commands.firing.pv.printPOV"), patch("builtins.print"):
             fireMissionMenu(self.match, self.squad)
-        self.assertEqual([order.ammo_index for order in self.squad.fireMissions], [0, 1, 1])
-        self.assertEqual([order.position for order in self.squad.fireMissions], [(25, 10), (25, 10), (26, 10)])
-        with self.assertRaises(ValueError):
-            fire_missions.queue(self.match, mech, launcher, [27, 10])
-        self.assertEqual(len(self.squad.fireMissions), 3)
-        execute_squad_combat(self.match, self.squad)
         self.assertEqual(len(self.match.pendingImpacts), 3)
         self.assertEqual(mech.ap, 0)
-        self.assertEqual(self.squad.fireMissions, [])
+        self.assertEqual([ammo.charges for ammo in launcher.ammoTypes[:2]], [initial_ammo[0] - 1, initial_ammo[1] - 2])
+        remaining_ammo = launcher.selected_ammo.charges
+        with patch("builtins.print") as printed:
+            self.assertFalse(fire_missions.fire(self.match, mech, launcher, [27, 10]))
+        printed.assert_called_once_with("Out of action points!")
+        self.assertEqual(launcher.selected_ammo.charges, remaining_ammo)
+        self.assertEqual(len(self.match.pendingImpacts), 3)
 
     def test_all_player_owned_squads_precede_enemy_squads(self):
         self.match.teamList.reverse()

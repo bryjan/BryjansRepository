@@ -107,7 +107,9 @@ class RaidTests(unittest.TestCase):
                 self.assertEqual(max(abs(first[0] - second[0]), abs(first[1] - second[1])), 1)
         match.pov.squad.roundRefresh(match)
         with patch("builtins.print"):
-            for _ in range(20 * 5):
+            # Allow time to regroup in the tighter off-road formation when
+            # shared contacts interrupt a road patrol.
+            for _ in range(24 * 5):
                 squad = match.pov.squad
                 if not squad.playerControlled:
                     execute_squad_combat(match, squad)

@@ -10,6 +10,8 @@ def set_control(squad, ai):
         raise ValueError("At least one surviving squad must remain player controlled.")
     squad.playerControlled = not ai
     squad.autoTravelEnabled = False
+    if not ai:
+        squad.spreadFormation = False
 
 
 def issue(match, squad, kind, position=None, target=None):

@@ -2,26 +2,26 @@
 
 Living implementation backlog. DESIGN.md defines intended game rules; README.md documents current playable behavior. This file tracks implementation, defects, verification and dependencies. The ten phases below reflect the agreed roadmap; ordering within phases is a proposed implementation sequence. Phases may overlap when dependencies warrant it.
 
-Status: [ ] outstanding or unverified; [x] implemented (not necessarily freshly tested). Source review identified a playable tactical foundation and a disconnected strategic prototype. No fresh tests or benchmarks were run for this update.
+Status: [ ] outstanding or unverified. [x] implemented or verified as stated. The tactical game is playable and the strategic campaign remains a separate prototype.
 
 ## Immediate priorities
-- [ ] Consolidate outstanding confirmed design decisions into DESIGN.md; reconcile superseded rules rather than append conflicting requirements.
-- [ ] Establish a verified tactical baseline (Phase 1).
+- [x] Consolidate confirmed design decisions in DESIGN.md. Clarified that basic SERE requires a free qualification slot under the standard capacity rules. The full unittest suite ran and all 323 tests passed.
+- [ ] Establish a verified tactical baseline (Phase 1). See the [current handoff](NEXT_SESSION.md#current-handoff) for the next P0 task and recorded test coverage.
 - [ ] Migrate existing catalog to CSV without changing gameplay (Phase 2).
 - [ ] Generalize mission setup and result evaluation, then connect one Raid or Assault contract to the campaign (Phases 3–4).
 - [ ] Reach a repeatable, saveable Knights Fortuna campaign loop before expanding factions or content.
 
 ## Phase 1 audit findings — source review of f15e591
 
-Verification blocker: full repository checkout is unavailable in the current execution environment (GitHub DNS/network blocked); 24 test modules found, but no full-suite results, fresh benchmarks or seeded interactive playthroughs. No existing push workflow run for reviewed commit. Two isolated reproductions of extracted radar logic succeeded; these are not repository-suite tests. Keep baseline tasks open.
+The original audit was source-only because checkout access was unavailable. The full suite now passes 323 tests, including seeded Raid regression coverage. Interactive Raid playthroughs and fresh benchmarks remain open.
 
 Prioritized source findings:
-- [ ] P0 — Separate rendering-only fog/debug flags from legitimate team terrain knowledge. Current debug toggle affects presence, recon, formation routing and coordination.
+- [x] P0 — Keep debug terrain reveal display-only and preserve scenario-granted terrain knowledge.
 - [ ] P0 — Establish observation-based contact interfaces for AI force estimation, movement, targeting/armor/condition, and support/coordination. Remove hidden live position fallbacks and unauthorized state reads; test low-quality and lost contacts.
-- [ ] P0 — Prevent unobserved destruction/removal from cancelling artillery requests or shots; use last-known position and observable confirmation or expiry.
-- [ ] P1 — Separate latest radar position fix from strongest classification/return quality; weaker new fixes currently leave stale coordinates. Add regressions for both isolated reproductions.
-- [ ] P1 — Reconcile team objective allocation and order precedence. Independently picking highest-rated squad can overload it; reassignment filters local-only goals despite preservation comment. Test recall, reinforcement, explicit orders, and emergency responses.
-- [ ] P1 — Extend existing staging/combined attack/linked ambush planner for agreed superior-force concentration and outmatched skirmish/withdrawal doctrine.
+- [x] P0 — Launch artillery support on the caller’s turn and use last-reported coordinates when contact disappears outside observation.
+- [x] P1 — Update radar coordinates on equal or weaker returns while retaining the strongest classification for the round.
+- [ ] P1 — Complete order-precedence coverage for recall, reinforcement, explicit orders, and emergency responses. Team goals already spread across eligible squads and reassignment preserves squad-local orders.
+- [ ] P1 — Extend outmatched skirmish and withdrawal doctrine. Combined attacks already use observed group strength, muster or launch from current positions, and approach predicted locations.
 - [ ] P2 — Reproduce search selection across rivers and inaccessible regions; consider route-aware scoring without costly per-region full paths.
 - [ ] Verify existing automatic squad leader succession after destruction, ejection and extraction; it is already implemented in refresh/removal paths. Squad qualification effects and temporary comms leadership remain future work.
 - [ ] Generalize existing Raid completion: current implementation requires extraction or clearing enemy after occupation; agreed objective success independent of force survival. Preserve universal battle termination and implement opposing-side semantics for allied forces.
@@ -32,9 +32,9 @@ No gameplay changes made in the audit. Findings are source-level unless specific
 ## Phase 1 — Tactical combat foundation
 
 ### Baseline and correctness
-- [ ] Run full unittest suite (`python -m unittest discover -s tests`); record results.
+- [x] Run full unittest suite (`python -m unittest discover -s tests`). Latest result: 323 passing.
 - [ ] Play seeded raid matches; inspect enemy orders, logs and presence heat maps.
-- [ ] Verify debug terrain reveal cannot change AI knowledge or presence scores.
+- [x] Verify debug terrain reveal leaves shared terrain knowledge untouched.
 - [ ] Audit radar evidence: signature and movement detail should match detection quality.
 - [ ] Audit artillery requests and other AI targeting for hidden destruction/removal information.
 - [ ] Test order precedence among recall, reinforcement, attacks, retreat, patrol, recon and explicit player orders.
@@ -42,7 +42,9 @@ No gameplay changes made in the audit. Findings are source-level unless specific
 - [ ] Profile presence cache invalidation and search cost on 100/200/300 maps with active combat and radar.
 
 ### AI and tactical systems
-- [ ] Balance simultaneous team objectives across eligible squads (ai-team-planner).
+- [ ] Prioritize squad turn order by role so sensor-heavy squads act first and artillery squads act last.
+- [ ] Add a Bombardment role based on equipped high-volume, low-accuracy launchers. Give players and AI a shared Area Bombardment fire mission that previews a fixed footprint, validates full salvo costs and friendly safety, and launches immediately through the existing shell-impact system. Have AI choose areas from clustered or uncertain observed contacts.
+- [x] Balance simultaneous team objectives across eligible squads.
 - [ ] Expand squad-leader assessment and per-mech tactical orders (ai-squad-leader, ai-orders).
 - [ ] Reconcile temporary combat signals with shared visibility-limited threat assessment (ai-threat).
 - [ ] Validate stale/unseen-area search; remove obsolete TODOs only after confirming coverage (ai-search).

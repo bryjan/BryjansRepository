@@ -53,7 +53,7 @@ def debugMapMenu(matchInfo):
     while True:
         visibility = matchInfo.pov.team.mapVisibility
         tactical_state = "ON" if matchInfo.showTacticalLocations else "OFF"
-        fog_state = "OFF" if visibility.show_all_terrain else "ON"
+        fog_state = "OFF" if visibility.debug_reveal_terrain else "ON"
         reveal_state = "ON" if visibility.debug_reveal_all else "OFF"
         entries = [
             f"'t' Tactical markers: {tactical_state}",
@@ -80,7 +80,7 @@ def debugMapMenu(matchInfo):
             matchInfo.presenceDebugTeam = views[(views.index(matchInfo.presenceDebugTeam) + 1) % len(views)]
             continue
         if choice == "f":
-            visibility.show_all_terrain = not visibility.show_all_terrain
+            visibility.debug_reveal_terrain = not visibility.debug_reveal_terrain
             continue
         if choice == "v":
             visibility.debug_reveal_all = not visibility.debug_reveal_all
@@ -105,6 +105,7 @@ def radarMenu(matchInfo):
         )
     if not entries:
         entries.append("No enemy radar contacts are currently shared with your team.")
+    entries.extend(pv.observed_group_lines(observer.team, matchInfo.matchRound))
 
     pv.print_overview(
         matchInfo,

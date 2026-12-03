@@ -1,4 +1,4 @@
-"""Renew fire support for equal/losing contacts without tracking hidden motion."""
+"""Launch artillery support using the caller's observed or last reported target."""
 
 import math
 
@@ -6,28 +6,17 @@ from .objectives import request_support
 from .reinforcements import EVEN_FORCE_RATIO
 
 
-def _can_support(match, squad, position):
-    from .ai import _fire_suppressed
-    if not squad.mechList or squad.fleeOrdered or squad.avoidContact or _fire_suppressed(squad):
-        return False
-    return any(
-        weapon.hp > 0 and weapon.isLauncher
-        and weapon.apCost <= mech.mechClass.apMax and weapon.energyCost <= mech.mechClass.energyMax
-        and any(ammo.payload in {"explosive", "incendiary"}
-                and (ammo.charges is None or ammo.charges > 0)
-                and ammo.profile(math.dist(mech.pos, position), weapon.launcher_range_bonus(match, mech)) is not None
-                for ammo in weapon.ammoTypes)
-        for mech in squad.mechList for weapon in mech.mechClass.gunList
-    )
-
-
-def update(match, sender):
-    """Refresh one shot per supporting unit's turn until combat turns favorable."""
-    from .ai import _entity_combat_force, _known_targets, _notify_player_support_request
+def update(match, sender, smoke_recipient=None):
+    """Call immediate artillery fire during an equal or losing engagement."""
+    from .ai import (_entity_combat_force, _fire_support_shot, _fire_suppressed,
+                     _known_targets, _notify_player_support_request)
     from .radar import contact_details, contact_position
     from .ambush import waiting
-    previous = [request for squad in sender.team.squadsList for request in squad.supportRequests
-                if request.kind == "Artillery" and request.sender is sender and not request.dismissed]
+
+    previous = [
+        request for squad in sender.team.squadsList for request in squad.supportRequests
+        if request.kind == "Artillery" and request.sender is sender and request.status(match) == "Active"
+    ]
     contacts = list(dict.fromkeys(target for mech in sender.mechList for target in _known_targets(mech)))
     local = [target for target in contacts if math.dist(
         sender.squadLead.pos, contact_position(sender.squadLead, target)) <= max(20, sender.squadLead.visPower)] if sender.squadLead else []
@@ -40,43 +29,41 @@ def update(match, sender):
     target, position, label = None, None, "last reported enemy contact"
     if wanted and contacts:
         target = max(local or contacts, key=_entity_combat_force)
-        # This is a call-time snapshot. It never follows an unseen target.
         detail = contact_details(sender.squadLead, match, target)
         position, label = tuple(detail["position"]), detail["classification"]
     elif wanted and previous:
         latest = max(previous, key=lambda item: item.round)
         target, position = latest.target, latest.position
+
+    fired = set()
     for recipient in sender.team.squadsList:
         prior = next((item for item in recipient.supportRequests
-                      if item.kind == "Artillery" and item.sender is sender and not item.dismissed), None)
-        busy = (recipient.artilleryCallTurns > 0 and recipient.artilleryCallSource is not None
-                and recipient.artilleryCallSource is not sender)
-        valid = (wanted and target is not None and target in match.entities and not target.destroyed
-                 and position is not None and not busy and _can_support(match, recipient, position))
-        if not valid:
-            if recipient.artilleryCallSource is sender:
-                recipient.artilleryCallTarget = recipient.artilleryCallPosition = recipient.artilleryCallSource = None
-                recipient.artilleryCallTurns = 0
-            for item in recipient.supportRequests:
-                if item.kind == "Artillery" and item.sender is sender:
-                    item.dismissed = True
+                      if item.kind == "Artillery" and item.sender is sender
+                      and item.status(match) == "Active"), None)
+        if position is None:
+            if prior is not None:
+                prior.dismissed = True
             continue
-        notify = prior is None or prior.status(match) != "Active"
-        for item in recipient.supportRequests:
-            if item.kind == "Artillery" and item.sender is sender and item.target is not target:
-                item.dismissed = True
-        recipient.artilleryCallTarget = target
-        recipient.artilleryCallPosition = position
-        recipient.artilleryCallSource = sender
-        recipient.artilleryCallTurns = 1
+        if (recipient is smoke_recipient or recipient.fleeOrdered or recipient.avoidContact
+                or _fire_suppressed(recipient)):
+            continue
+
+        # A lost contact supplies only its saved coordinates. The target
+        # reference still identifies the request, even after unseen removal.
+        observed_target = target if contacts else None
+        available = False
+        for mech in list(recipient.mechList):
+            if _fire_support_shot(match, mech, target=observed_target, position=position,
+                                  launch=not recipient.playerControlled):
+                available = True
+                if not recipient.playerControlled:
+                    fired.add(mech)
+        if not available:
+            continue
+        if prior is not None and prior.target is not target:
+            prior.dismissed = True
         request_support(match, sender, recipient, "Artillery", position,
-                        f"Ongoing equal/losing engagement. Target: {label}. "
-                        "Renew fire support while combat continues; retain lead and friendly-blast safety.", target)
-        if notify:
+                        f"Ongoing equal/losing engagement. Target: {label}.", target)
+        if prior is None:
             _notify_player_support_request(match, recipient, f"Artillery request from {sender.name} squad: engage {label}.")
-
-
-def clear_shot(squad):
-    """Consume the turn's firing instruction; the caller renews it next turn."""
-    squad.artilleryCallTarget = squad.artilleryCallPosition = squad.artilleryCallSource = None
-    squad.artilleryCallTurns = 0
+    return fired

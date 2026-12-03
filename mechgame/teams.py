@@ -15,8 +15,8 @@ COMBAT_POSTURES = {"engage", "attack", "hold_fire", "stealth", "retreat"}
 class MapVisibilityFlags:
     """Policy controls for a team's strategic-map fog of war."""
 
-    # Explicitly retained as a debugging override; normal matches use fog.
     debug_reveal_all: bool = False
+    # Scenario-granted terrain knowledge used by the simulation.
     show_all_terrain: bool = False
     show_all_objectives: bool = False
     remember_explored_terrain: bool = True
@@ -24,6 +24,7 @@ class MapVisibilityFlags:
     show_visual_enemies: bool = True
     show_radar_contacts: bool = True
     show_known_effects: bool = True
+    debug_reveal_terrain: bool = False
 
 
 class Squad:
@@ -49,22 +50,15 @@ class Squad:
         # speed or double time without changing the squad's assigned mission.
         self.movementMode = "move"
         self.movementBehavior = "formation"
+        self.spreadFormation = False
+        self.spreadFormationThreatRound = -1
         # The leader's initial combat order. ``attack`` permits committed
         # fire and artillery; stealth/hold-fire/retreat suppress firing.
         self.combatPosture = "engage"
         self.primaryTarget = None
         self.assignedTargets = {}
-        # The leader refreshes these from observed contacts before each AI
-        # combat pass. They are tactical memory, not hidden enemy knowledge.
-        self.artilleryCallTarget = None
-        self.artilleryCallPosition = None
-        self.artilleryCallSource = None
-        self.artilleryCallTurns = 0
-        self.smokeCallPosition = None
-        self.smokeCallTurns = 0
         self.reinforcementRequest = None
         self.supportRequests = []
-        self.fireMissions = []
         self.soundContacts = []
         self.unknownThreatRound = -100
         self.unknownThreatSerial = 0
@@ -75,11 +69,8 @@ class Squad:
         self.nearbyFriendlyForce = 0
         self.avoidContact = False
         self.avoidanceTarget = None
-        self.combatTurns = 0
         self.damageGiven = 0
         self.damageReceived = 0
-        self.estimatedDamageGiven = 0
-        self.estimatedDamageReceived = 0
         self.engagementAssessment = "unassessed"
         # Road patrols keep an ordered copy of the selected generated route.
         # The cursor and direction make a route repeat by walking back along
@@ -147,6 +138,26 @@ class Squad:
         if not self.aiLog or self.aiLog[-1] != entry:
             self.aiLog.append(entry)
             self.aiLog = self.aiLog[-200:]
+
+    def observeExplosion(self, matchInfo):
+        """Let an AI squad leader order wider spacing after a confirmed blast."""
+        if self.playerControlled or len(self.mechList) < 2:
+            return
+        self.spreadFormationThreatRound = matchInfo.matchRound
+        if not self.spreadFormation:
+            self.spreadFormation = True
+            self.logAI(matchInfo, "SL order: spread out after observing an explosion.")
+
+    def updateSpreadFormation(self, matchInfo):
+        """Tighten after three rounds with neither observed blasts nor engagements."""
+        if self.playerControlled or not self.spreadFormation:
+            return
+        if any(mech.inCombat and mech.lastCombatSignal not in {"saw an explosion", "caught in an explosion"}
+               for mech in self.mechList):
+            self.spreadFormationThreatRound = matchInfo.matchRound
+        elif matchInfo.matchRound - self.spreadFormationThreatRound >= 3:
+            self.spreadFormation = False
+            self.logAI(matchInfo, "SL order: tighten formation after three quiet rounds.")
 
     @staticmethod
     def _combat_force_for_size(size):
@@ -431,7 +442,6 @@ class Team:
         from .presence import PresenceMap
         self.presence = PresenceMap()
         self.searchUntilRound = -1
-        self.searchFocus = None
         self.heardFireContacts = []
         self.lastScoutFireRound = -100
         self.pendingScoutAreas = []
@@ -502,7 +512,8 @@ class Team:
 
     def share_vision(self, mech, cells):
         """Share one capable mech's visual cells with the full team map."""
-        if not mech.mechClass.shareData:
+        from .radar import can_send_team_data
+        if not can_send_team_data(mech):
             return
         positions = {tuple(cell.pos) for cell in cells}
         for position in positions:

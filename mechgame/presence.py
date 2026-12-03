@@ -4,9 +4,13 @@ from dataclasses import dataclass
 from collections import deque
 import math
 
+from .formation import MAX_LEADER_DISTANCE
+
 REGION_SIZE = 5
 TRAVEL_PER_ROUND = 3
 MAX_AGE = 12
+OBSERVED_GROUP_LINK_DISTANCE = MAX_LEADER_DISTANCE + 1
+OBSERVED_GROUP_CONTACT_AGE = 2
 
 
 @dataclass(frozen=True)
@@ -17,6 +21,42 @@ class Evidence:
     uncertainty: int = 0
     velocity: tuple = (0, 0)
     signature: float | None = None
+    motion_observed: bool = False
+    observed_size: int | None = None
+
+
+@dataclass(frozen=True)
+class ObservedGroup:
+    """A team estimate built from recent individual contact observations."""
+
+    contacts: tuple[tuple[int, Evidence], ...]
+    average_position: tuple[float, float]
+    average_velocity: tuple[float, float] | None
+    current_count: int
+    motion_sample_count: int
+    last_observed_round: int
+    span: float
+
+    @property
+    def estimated_count(self):
+        return len(self.contacts)
+
+    @property
+    def estimated_force(self):
+        """Use class-based force estimates, with Class 2 as the unknown baseline."""
+        return sum(3 ** ((item.observed_size if item.observed_size is not None else 2) - 2)
+                   for _, item in self.contacts)
+
+    @property
+    def classified_count(self):
+        return sum(item.observed_size is not None for _, item in self.contacts)
+
+    @property
+    def average_direction(self):
+        if self.average_velocity is None:
+            return None
+        speed = math.hypot(*self.average_velocity)
+        return tuple(component / speed for component in self.average_velocity) if speed else (0.0, 0.0)
 
 
 class _Spread:
@@ -72,13 +112,55 @@ class PresenceMap:
         self._revision = 0
         self._targets = {}
 
-    def record(self, key, position, round_number, strength, uncertainty=0, velocity=(0, 0), signature=None):
-        item = Evidence(tuple(position), round_number, strength, uncertainty, tuple(velocity), signature)
+    def observed_groups(self, round_number, link_distance=OBSERVED_GROUP_LINK_DISTANCE, *, local_fixes=None, minimum_count=2):
+        """Group recent fixes connected by nearby contacts, regardless of total span."""
+        evidence = self.evidence if not local_fixes else {**self.evidence, **local_fixes}
+        contacts = sorted(
+            ((key[1], item) for key, item in evidence.items()
+             if isinstance(key, tuple) and len(key) == 2 and key[0] == "contact"
+             and 0 <= round_number - item.round <= OBSERVED_GROUP_CONTACT_AGE),
+            key=lambda contact: (-contact[1].round, contact[1].position),
+        )
+        estimates = []
+        while contacts:
+            group = [contacts.pop(0)]
+            # Grow through every nearby contact. Rebuilding from current evidence
+            # lets formerly connected groups split without retaining old membership.
+            for _, member in group:
+                remaining = []
+                for contact in contacts:
+                    if math.dist(member.position, contact[1].position) <= link_distance:
+                        group.append(contact)
+                    else:
+                        remaining.append(contact)
+                contacts = remaining
+            if len(group) < minimum_count:
+                continue
+            positions = [item.position for _, item in group]
+            velocities = [item.velocity for _, item in group if item.motion_observed]
+            estimates.append(ObservedGroup(
+                contacts=tuple(group),
+                average_position=tuple(sum(axis) / len(positions) for axis in zip(*positions)),
+                average_velocity=tuple(sum(axis) / len(velocities) for axis in zip(*velocities)) or None,
+                current_count=sum(item.round == round_number for _, item in group),
+                motion_sample_count=len(velocities),
+                last_observed_round=max(item.round for _, item in group),
+                span=max(math.dist(point, other) for point in positions for other in positions),
+            ))
+        return tuple(estimates)
+
+    def record(self, key, position, round_number, strength, uncertainty=0, velocity=None, signature=None,
+               observed_size=None):
         previous = self.evidence.get(key)
+        if observed_size is None and previous is not None:
+            observed_size = previous.observed_size
+        item = Evidence(tuple(position), round_number, strength, uncertainty,
+                        tuple(velocity) if velocity is not None else (0, 0), signature,
+                        velocity is not None, observed_size)
         if previous == item:
-            return
+            return False
         if previous and previous.round == round_number and previous.position == item.position and previous.strength > strength:
-            return
+            return False
         self.evidence[key] = item
         # Bound sound/contact history independently of map dimensions.
         if len(self.evidence) > 64:
@@ -87,6 +169,7 @@ class PresenceMap:
         self.known_enemy_presence = True
         self._revision += 1
         self._cache = None
+        return True
 
     def see(self, cells, enemies, round_number):
         occupied = {tuple(enemy.pos) for enemy in enemies}
@@ -179,19 +262,33 @@ class PresenceMap:
         self._cache, self._round = scores, match.matchRound
         return scores
 
-    def search_target(self, match, squad):
+    def search_target(self, match, squad, *, reserve=True):
         """Choose an unclaimed suspicious region, charging for travel distance."""
         team, leader = squad.team, squad.squadLead
-        previous = self._targets.get(squad)
+        lost_groups = [group for group in self.observed_groups(match.matchRound) if not group.current_count]
+        previous = self._targets.get(squad) if reserve else None
         if previous:
             point, selected_round, revision = previous
             region = (point[0] // REGION_SIZE, point[1] // REGION_SIZE)
             usable = (self.cleared.get(point, -1) < selected_round and math.dist(leader.pos, point) > 2
                       and not any(owner is not squad and claim == region for owner, claim in self.claims.items()))
-            if (usable and revision == self._revision and not self._geometry_changes
+            newly_lost = selected_round < match.matchRound and any(
+                group.last_observed_round >= selected_round for group in lost_groups
+            )
+            if (usable and not newly_lost and revision == self._revision and not self._geometry_changes
                     and self._reveal == team.mapVisibility.show_all_terrain):
                 self.claims[squad] = region
                 return point
+        search_foci = []
+        for group in lost_groups:
+            age = match.matchRound - group.last_observed_round
+            velocity = group.average_velocity or (0, 0)
+            speed = min(math.hypot(*velocity), TRAVEL_PER_ROUND)
+            distance = speed * age * group.motion_sample_count / group.estimated_count
+            direction = group.average_direction or (0, 0)
+            focus = tuple(position + component * distance
+                          for position, component in zip(group.average_position, direction))
+            search_foci.append((focus, age))
         candidates = []
         for region, heat in self.scores(match, team).items():
             if heat < .05 or any(owner is not squad and claimed == region for owner, claimed in self.claims.items()):
@@ -210,6 +307,9 @@ class PresenceMap:
             energy = (match.map[point[1]][point[0]].terrain.moveCost[leader.size]
                       if point in team.exploredTiles or team.mapVisibility.show_all_terrain else 1)
             score = heat / (1 + math.dist(leader.pos, point) / 15 + max(0, energy) / 4)
+            # Bias existing evidence without creating suspicion in empty or cleared regions.
+            score *= 1 + max((.75 / age * max(0, 1 - math.dist(point, focus) / REGION_SIZE)
+                             for focus, age in search_foci), default=0)
             candidates.append((score, region, point))
         if not candidates:
             return None
@@ -220,6 +320,7 @@ class PresenceMap:
             old = next((candidate for candidate in candidates if candidate[1] == old_region), None)
             if old and best_score < old[0] * 1.5:
                 region, point = old_region, old_point
-        self.claims[squad] = region
-        self._targets[squad] = (point, match.matchRound, self._revision)
+        if reserve:
+            self.claims[squad] = region
+            self._targets[squad] = (point, match.matchRound, self._revision)
         return point

@@ -1,9 +1,10 @@
-"""Unknown-source evasion, coarse sound bearings and stale-area reconnaissance."""
+"""Unknown-source evasion and search based on shared contact evidence."""
 
 from dataclasses import dataclass
 import math
 
 from .coordinates import nesw_direction
+from .radar import can_send_team_data
 
 
 @dataclass
@@ -14,15 +15,27 @@ class SoundContact:
     round: int
 
 
-def hear_fire(match, listener, shooter, weapon):
-    """Record an eight-way bearing, never the hidden gun's exact location."""
-    direction = nesw_direction(listener.pos, shooter.pos)
-    dx = (shooter.pos[0] > listener.pos[0]) - (shooter.pos[0] < listener.pos[0])
-    dy = (shooter.pos[1] > listener.pos[1]) - (shooter.pos[1] < listener.pos[1])
-    distance = min(weapon.soundReport, max(10, listener.visPower))
+def record_bearing(match, listener, direction, kind, distance):
+    """Share a broad search area derived from a coarse bearing and assumed range."""
+    dx = int("East" in direction) - int("West" in direction)
+    dy = int("North" in direction) - int("South" in direction)
     length = math.hypot(dx, dy) or 1
     position = (max(1, min(match.mapWidth - 2, round(listener.pos[0] + dx * distance / length))),
                 max(1, min(match.mapHeight - 2, round(listener.pos[1] + dy * distance / length))))
+    if can_send_team_data(listener):
+        team = listener.team
+        if team.presence.record((kind, tuple(listener.pos), direction), position,
+                                match.matchRound, 30, uncertainty=8):
+            listener.squad.investigationPlannedRound = -1
+        team.searchUntilRound = max(team.searchUntilRound, match.matchRound + 3)
+    return position
+
+
+def hear_fire(match, listener, shooter, weapon):
+    """Record an eight-way bearing, never the hidden gun's exact location."""
+    direction = nesw_direction(listener.pos, shooter.pos)
+    distance = min(weapon.soundReport, max(10, listener.visPower))
+    position = record_bearing(match, listener, direction, "sound", distance)
     squad = listener.squad
     squad.investigationPlannedRound = -1
     squad.soundContacts = [sound for sound in squad.soundContacts
@@ -31,14 +44,12 @@ def hear_fire(match, listener, shooter, weapon):
     squad.soundContacts.append(SoundContact(weapon.name, direction, position, match.matchRound))
     squad.soundContacts = squad.soundContacts[-8:]
     listener.team.searchUntilRound = max(listener.team.searchUntilRound, match.matchRound + 3)
-    if listener.mechClass.shareData:
-        listener.team.presence.record(("sound", direction, match.matchRound), position, match.matchRound, 30, uncertainty=8)
+    if can_send_team_data(listener):
         listener.team.heardFireContacts = [sound for sound in listener.team.heardFireContacts
                                          if sound.round >= match.matchRound - 2
                                          and (sound.weapon, sound.direction) != (weapon.name, direction)]
         listener.team.heardFireContacts.append(squad.soundContacts[-1])
         listener.team.heardFireContacts = listener.team.heardFireContacts[-8:]
-        listener.team.searchFocus = position
     return direction
 
 
@@ -64,8 +75,7 @@ def unknown_damage(match, defender, attacker):
     squad.unknownThreatSerial += 1
     squad.unknownThreatPositions[defender] = tuple(defender.pos)
     team.searchUntilRound = max(team.searchUntilRound, match.matchRound + 5)
-    team.searchFocus = tuple(defender.pos)
-    if defender.mechClass.shareData:
+    if can_send_team_data(defender):
         team.presence.record(("damage", id(defender), match.matchRound), defender.pos, match.matchRound, 25, uncertainty=12)
     defender.report(match, "Taking damage from an unknown source: reposition and investigate firing sounds or unseen areas.", critical=True)
 
@@ -83,40 +93,8 @@ def latest_sound(match, squad):
                           if match.matchRound - sound.round <= 2), None)
 
 
-def oldest_area(match, squad, focus=None):
-    """Compare six-tile areas by their average last visual observation round."""
-    leader, team = squad.squadLead, squad.team
-    focus = focus or tuple(leader.pos)
-    candidates = []
-    for y in range(max(1, focus[1] - 24), min(match.mapHeight - 1, focus[1] + 25), 6):
-        for x in range(max(1, focus[0] - 24), min(match.mapWidth - 1, focus[0] + 25), 6):
-            cells = [(cx, cy) for cy in range(y, min(y + 6, match.mapHeight - 1))
-                     for cx in range(x, min(x + 6, match.mapWidth - 1))]
-            if not cells or all(pos in team.sharedVisibleTiles for pos in cells):
-                continue
-            center = (min(x + 3, match.mapWidth - 2), min(y + 3, match.mapHeight - 2))
-            stale = [pos for pos in cells if pos not in team.sharedVisibleTiles
-                     and team.lastSeenRound.get(pos, -1) < match.matchRound]
-            if not stale:
-                continue
-            point = min(stale, key=lambda pos: (team.lastSeenRound.get(pos, -1), math.dist(pos, center)))
-            region = (point[0] // 5, point[1] // 5)
-            if any(owner is not squad and claimed == region for owner, claimed in team.presence.claims.items()):
-                continue
-            if point in team.exploredTiles or team.mapVisibility.show_all_terrain:
-                terrain = match.map[point[1]][point[0]].terrain
-                if not terrain.passable or terrain.requireFloat and not (leader.flying or leader.mechClass.canFloat or leader.size == 6):
-                    continue
-            if any(math.dist(point, position) < 6 for position, until in team.pendingScoutAreas
-                   if until >= match.matchRound):
-                continue
-            age = sum(team.lastSeenRound.get(pos, -1) for pos in cells) / len(cells)
-            candidates.append((age, math.dist(point, focus), math.dist(point, leader.pos), point))
-    return min(candidates)[-1] if candidates else None
-
-
 def prepare(match, squad):
-    """Plan once per squad/round; search roles investigate stale visual coverage."""
+    """Plan one evidence-based search per squad and round."""
     if any(enemy in match.entities for mech in squad.mechList for enemy in mech.directlyVisibleEnemies):
         squad.investigationPosition = None
         return
@@ -126,7 +104,6 @@ def prepare(match, squad):
     squad.investigationPosition = None
     if squad.fleeOrdered or squad.combatPosture in {"retreat", "stealth", "hold_fire"}:
         return
-    sound = latest_sound(match, squad)
     # Explicit player orders retain priority except immediate evasion.
     if squad.manualOrder:
         return
@@ -139,28 +116,15 @@ def prepare(match, squad):
         return
     goal_kind = getattr(squad.currentGoal, "kind", "")
     normal_patrol = goal_kind in {"patrol", "patrol_map", "patrol_location", "eliminate_enemies"} or squad.movementBehavior == "road_patrol"
-    if (normal_patrol and squad.team.presence.known_enemy_presence
-            and not any(other.inCombat for other in squad.team.squadsList)):
-        squad.investigationPosition = squad.team.presence.search_target(match, squad)
-        if squad.investigationPosition is None:
-            squad.investigationPosition = oldest_area(match, squad)
-            if squad.investigationPosition is not None:
-                x, y = squad.investigationPosition
-                squad.team.presence.claims[squad] = (x // 5, y // 5)
-        if squad.investigationPosition is not None:
-            squad.logAI(match, f"Search suspected enemy presence at {squad.investigationPosition}.")
-            return
-    if sound is not None:
-        squad.investigationPosition = sound.position
-        return
     suitable = any(any(mech.roleReadiness.get(role, 0) >= 60 for role in ("scout", "sensor", "skirmisher"))
                    for mech in squad.mechList)
+    team_in_combat = any(other.inCombat for other in squad.team.squadsList)
     searching = match.matchRound <= squad.team.searchUntilRound
-    if suitable and (searching or (getattr(squad.currentGoal, "kind", "") == "eliminate_enemies"
-                                  and squad.movementBehavior != "road_patrol")):
-        focus = squad.team.searchFocus if searching else (
-            squad.currentGoal.locations[0] if squad.currentGoal and squad.currentGoal.locations else None)
-        squad.investigationPosition = oldest_area(match, squad, focus)
+    if ((normal_patrol and not team_in_combat or suitable and searching)
+            and squad.team.presence.known_enemy_presence):
+        squad.investigationPosition = squad.team.presence.search_target(match, squad)
+        if squad.investigationPosition is not None:
+            squad.logAI(match, f"Search suspected enemy presence at {squad.investigationPosition}.")
 
 
 def reposition(match, squad):
@@ -203,13 +167,14 @@ def scout_fire(match, squad):
     team = squad.team
     if squad.manualOrder or match.matchRound > team.searchUntilRound or match.matchRound - team.lastScoutFireRound < 2:
         return set()
-    focus = squad.investigationPosition
-    if focus is None:
-        sounds = [latest_sound(match, other) for other in team.squadsList]
-        sound = next((sound for sound in sounds if sound is not None), None)
-        focus = sound.position if sound else None
-    point = oldest_area(match, squad, focus)
-    if point is None:
+    point = squad.investigationPosition or next(
+        (other.investigationPosition for other in team.squadsList if other.investigationPosition is not None),
+        None,
+    ) or team.presence.search_target(match, squad, reserve=False)
+    if point is None or any(
+        until >= match.matchRound and math.dist(point, position) < 6
+        for position, until in team.pendingScoutAreas
+    ):
         return set()
     for mech in squad.mechList:
         for weapon in mech.mechClass.gunList:
