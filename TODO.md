@@ -4,12 +4,26 @@ Living implementation backlog. DESIGN.md defines intended game rules; README.md 
 
 Status: [ ] outstanding or unverified; [x] implemented (not necessarily freshly tested). Source review identified a playable tactical foundation and a disconnected strategic prototype. No fresh tests or benchmarks were run for this update.
 
+## Development log — 2026-12-02 session
+
+Completed documentation and planning:
+- [x] Reorganized TODO.md into the ten-phase roadmap (11d335d).
+- [x] Consolidated confirmed design decisions in DESIGN.md (f15e591).
+- [x] Completed initial tactical AI source audit and recorded findings (edce932).
+- [x] Defined information-integrity implementation sequence and initial debug-visibility acceptance criteria.
+- [ ] Execute full repository tests and seeded matches in a repository-capable environment (e.g. local Codex).
+- [ ] Implement information-integrity corrections; no gameplay changes were made in this session.
+
 ## Immediate priorities
-- [ ] Consolidate outstanding confirmed design decisions into DESIGN.md; reconcile superseded rules rather than append conflicting requirements.
-- [ ] Establish a verified tactical baseline (Phase 1).
-- [ ] Migrate existing catalog to CSV without changing gameplay (Phase 2).
-- [ ] Generalize mission setup and result evaluation, then connect one Raid or Assault contract to the campaign (Phases 3–4).
-- [ ] Reach a repeatable, saveable Knights Fortuna campaign loop before expanding factions or content.
+1. Establish a full automated test baseline in a repository-capable environment; record failures and seeded scenarios.
+2. Separate rendering-only debug visibility from legitimate terrain knowledge. With identical initial state and seed, toggling debug visibility must not alter AI decisions, presence scores or planned routes; legitimately granted full terrain intelligence may affect planning.
+3. Correct radar observation recency, classification and contact fallbacks.
+4. Restrict AI movement, force estimation, threat assessment, weapon selection, artillery and coordinated attacks to legitimately observed information; test lost contacts and unobserved destruction.
+5. Resolve order precedence and distribute objectives across squads.
+6. Extend team coordination, superior-force concentration, outmatched behavior and AI ambush development.
+7. Validate search/routing and profile tactical performance; complete Phase 1 exit criteria.
+8. Migrate the existing catalog to CSV without changing gameplay (Phase 2).
+9. Generalize mission setup/results and connect Raid or Assault to campaign management (Phases 3–4); reach a repeatable, saveable Knights Fortuna campaign loop before broad expansion.
 
 ## Phase 1 audit findings — source review of f15e591
 
@@ -55,6 +69,15 @@ No gameplay changes made in the audit. Findings are source-level unless specific
 - [ ] Reconcile explosion terrain-effect TODO with existing payload/effects behavior.
 - [ ] Implement direct-fire area weapons when suitable content is authored.
 - [ ] Implement shared communications/EWAR, deployable entities and specialized movement as required by Phase 7; avoid delaying the first campaign loop for faction-specific features.
+
+### AI ambush development
+Existing staging and linked ambush infrastructure should be extended, not replaced. Proposed development objectives; exact behavior and doctrine remain open.
+- [ ] Improve ambush site selection using legitimately known terrain, presence estimates and reachable concealed positions.
+- [ ] Develop concealment, radar discipline and detection avoidance.
+- [ ] Expand coordinated multi-squad ambush assembly, engagement timing and target prioritization.
+- [ ] Develop abort/relocation when compromised and post-engagement pursuit, withdrawal or regrouping.
+- [ ] Expose faction-specific ambush doctrine through reusable parameters.
+- [ ] Add seeded regression scenarios for single/linked ambushes, order conflicts, contact loss, compromised positions and information integrity; verify no hidden enemy data influences decisions.
 
 Exit criterion: existing scenarios remain playable, critical tactical correctness issues are resolved, and regression tests cover the shared systems needed by the first campaign mission.
 
